@@ -1,7 +1,7 @@
 import { runGameLoop } from "./game/GameLoop";
 import { Keyboard } from "./game/Keyboard";
 import { PointerLook } from "./game/PointerLook";
-import { RoomGame } from "./game/RoomGame";
+import { DungeonGame } from "./game/DungeonGame";
 import { ControlSettings } from "./ui/ControlSettings";
 
 /**
@@ -40,4 +40,5 @@ mouse.onChange = (locked) => {
   if (!locked) keyboard.clear();
 };
 
-runGameLoop(new RoomGame(canvas, keyboard, mouse, settings, status));
+const seed = Number.parseInt(new URLSearchParams(location.search).get("seed") ?? "", 10);
+runGameLoop(new DungeonGame(canvas, keyboard, mouse, settings, status, Number.isNaN(seed) ? 42 : seed));

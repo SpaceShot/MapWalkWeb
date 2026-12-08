@@ -12,6 +12,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 1. Step W0: Hello, browser
 2. Step W1: Same seed, same dungeon (randomness)
 3. Step W2: The generator
+4. Step W3: Grid to walls
 
 ---
 
@@ -479,3 +480,84 @@ quiet places where iteration order decides the outcome.
 3. The `HashSet<GridPoint>` trap: a JS `Set` of `{x, y}` objects that never finds anything.
 4. Break determinism on purpose (swap two random draws in `RoomStage`): 500 seeds fail at once. Undo.
 5. fast-check shrinking a broken rule to a tiny dungeon.
+
+---
+
+## 4. Step W3: Grid to walls
+
+**Goal:** the generated dungeon in 3D, looking like the C# game: the same stone, flagstones, ceiling and doors
+(pixel for pixel), the same warm light and the same fog. No collision yet: you can walk through walls (W4 fixes
+that). **Try it:** `npm run dev`, http://localhost:5173/?seed=42, and compare with the C# golden image
+`tests/MapWalk.Rendering.Tests/Approved/GoldenImageTests.Start.approved.png`.
+
+### 4.1 Grid to geometry (`src/world/MeshBuilder.ts`, `DungeonMeshBuilder.ts`)
+
+A straight port of the C# builders. For every open cell: a ceiling quad facing down, a floor quad facing up (or
+a shaft for pits and stairs down), and a wall quad on each side that touches rock, facing into the cell.
+`DoorLayout` (now in `src/core/world/`) says where door frames, panels and secret slabs go, so the 3D, the
+collision (W4) and the map agree.
+
+`MeshBuilder.addQuad` is the C# one with the winding test reversed (three.js front faces are counter-clockwise,
+see 1.6). It collects plain number arrays and `build()` turns them into a `BufferGeometry` with three
+attributes, `position`, `normal` and `uv`: MonoGame's `VertexPositionNormalTexture`, split into three lists.
+
+One trap: **XNA's `Vector3.Forward` is (0, 0, -1)**, and `Backward` is +Z. The port defines the same named
+directions in `MeshBuilder.ts` so the wall code reads exactly like the C#.
+
+### 4.2 Procedural textures (`src/world/TexturePainters.ts`, `DungeonTextures.ts`)
+
+The painters are pure functions from a `DotNetRandom(1)` to RGBA bytes, tested against the C# painters' own
+output (the exporter calls the private C# methods by reflection). They match **pixel for pixel**, which takes
+care: C#'s `float` maths is rounded with `Math.fround` at every step, `(int)` is `Math.trunc`, and MonoGame's
+`MathHelper.SmoothStep` turns out to compute in `double` before casting to `float` (reading MonoGame's source
+was the only way to know).
+
+Uploading: MonoGame's `Texture2D` + `SetData` per mip level becomes a three.js `DataTexture` whose `mipmaps`
+list holds the C#-style box-filtered levels. `RepeatWrapping` + `LinearMipmapLinearFilter` = MonoGame's
+`SamplerState.LinearWrap`. `flipY = false`, because MonoGame and our pixel arrays both start at the top row.
+
+### 4.3 BasicEffect, written out (`src/world/BasicEffectMaterial.ts`)
+
+MonoGame's `BasicEffect` hides a shader. three.js's built-in materials hide different ones (physically based
+lights, sRGB maths), so to get MapWalk's exact look we write BasicEffect's few lines ourselves as a
+`ShaderMaterial` in GLSL, WebGL's shader language:
+
+```
+  light  = ambient + diffuse * max(0, dot(normal, -lightDirection))
+  colour = texture * light
+  fog    = clamp((depth - fogStart) / (fogEnd - fogStart), 0, 1)     depth = view-space z, like BasicEffect
+  out    = mix(colour, fogColor, fog)
+```
+
+**In MonoGame you'd...** set `effect.AmbientLightColor`, `DirectionalLight0`, `FogStart`... on one effect.
+Here each texture has its own material, but they all share one *uniforms* object (the light and fog values),
+so changing it once per frame changes every surface.
+
+### 4.4 Immediate vs retained (`src/world/DungeonRenderer.ts`)
+
+The C# `DungeonRenderer.Draw` issues draw calls every frame. The port builds a three.js `Scene` once per dungeon
+(four big meshes plus one `Mesh` per door) and `update()` only changes what moves: door poses and the
+light/fog uniforms. Door panels share **one** geometry; each door is its own `Mesh` with its own
+`rotation.y` and `position`, which is exactly MonoGame's "same vertex buffer, different World matrix".
+`DoorLayout.pose(openness)` returns that rotation and position (C#: `WorldMatrix`), keeping `src/core` free of
+three.js.
+
+When a new dungeon replaces the old one, `geometry.dispose()` frees the GPU buffers: the same job as `Dispose()`
+on a `VertexBuffer`. JavaScript's garbage collector frees the JS objects but not GPU memory.
+
+### 4.5 Episode notes
+
+**Title idea:** "From a grid to a dungeon: geometry, textures and a hand-written BasicEffect."
+
+**Before:** a grid of characters. **After:** the C# game's dungeon in the browser, the same down to the texture
+pixels.
+
+**The lesson:** most of 3D ports straight across (vertex lists, winding, mipmaps). What doesn't is the shading:
+engines bake in a lighting model, so to keep a look, write the shader. And `float` vs `double` matters even for
+textures.
+
+**Show running order (suggestion):**
+1. The golden image `Start` next to the browser: spot the difference (the minimap is W7).
+2. `Forward` is -Z: the XNA naming trap.
+3. The texture test failing with the `Math.fround`s removed (count the differing pixels), then passing.
+4. The BasicEffect shader: 12 lines of GLSL. Change the fog to radial distance and see the difference.
