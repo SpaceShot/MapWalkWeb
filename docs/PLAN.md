@@ -30,13 +30,13 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
 - [x] **W6. The pencil map.** Done 2026-12-08 overnight, waiting for Chris to look. Paper, pen, stroke font, symbols on Canvas 2D, drawn once per dungeon. Compared with
   the C# `--savemap` PNG for seed 42: the style must not change.
 - [x] **W7. Minimap and full map.** Done 2026-12-08 overnight, waiting for Chris to look. Torn scrap with `destination-in`, corners, Tab / Shift+Tab, M.
-- [ ] **W8. A proper browser game.** URL options (seed, spawnat, map, overhead, opendoors), settings saved in
+- [x] **W8. A proper browser game.** Done 2026-12-08 overnight, waiting for Chris to look. URL options (seed, spawnat, map, overhead, opendoors), settings saved in
   `localStorage`, HiDPI, pause when the tab is hidden, download the map PNG.
 - Later: hosting and a playtest link (parked by Chris, 2026-12-07).
 
 ## Status
 
-W0 done: tooling, game loop, pointer-lock mouse look, the World 1+2 room. The C# reference is at `ce41ca2` (T2 done; Chris has T3 work in progress there, uncommitted).
+W0–W8 ported overnight 2026-12-08 on branch `port/w1-w8` (one commit per step), mirroring C# `0cd2f3d` (T3). `main` is still at W0 until Chris has looked. 79 tests; all six C# golden views match (`golden.html`).
 
 ## Tips
 
@@ -46,6 +46,8 @@ W0 done: tooling, game loop, pointer-lock mouse look, the World 1+2 room. The C#
 - An editor's preview pane refuses pointer lock (it's a frame): screenshots work there, but mouse look and keys need the game in its own browser tab.
 - Browsers keep some keys: F5, F11, F12, Ctrl+W, Ctrl+T can't be used. Tab must call `preventDefault`.
   Esc always releases pointer lock, so Esc can't mean "quit".
+- `npm run fixtures` re-exports the conformance fixtures from the C# repo (needs the .NET SDK); run it when the C# game changes, then `npm run check`.
+- `/golden.html` (dev server only) compares the six C# golden images with the port: run it after any rendering change.
 
 ## Ideas for later
 

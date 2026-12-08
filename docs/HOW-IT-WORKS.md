@@ -17,6 +17,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 6. Step W5: Feel
 7. Step W6: The pencil map
 8. Step W7: Minimap and full map
+9. Step W8: A proper browser game
 
 ---
 
@@ -819,3 +820,84 @@ buffer. And Canvas 2D's compositing modes are blend states with names: `destinat
 1. Tab, Shift+Tab, M, in both games side by side.
 2. The CutOut blend state next to `destination-in`.
 3. Premultiplied vs straight alpha: draw the arrow without converting, see the dark fringe.
+
+---
+
+## 9. Step W8: A proper browser game
+
+**Goal:** the things a browser game needs that a desktop game gets from its OS: start options, saved settings,
+sharp HiDPI drawing, pausing politely, saving a file. Plus a page that checks every C# golden image.
+
+### 9.1 The URL is the command line (`src/game/StartOptions.ts`)
+
+```
+  dotnet run -- 42 --spawnat 38.5 8.5 270 --opendoors      C#
+  http://localhost:5173/?seed=42&spawnat=38.5,8.5,270&opendoors     web
+```
+
+`parseStartOptions(location.search)` is a pure function over `URLSearchParams`, tested in Node. A URL has a
+bonus a command line doesn't: you can **send it to someone**, and it opens the same dungeon at the same spot.
+The C# `--describe` report gives ready-made spawn points; `describeDungeon(grid, "web")` writes them as URLs.
+
+### 9.2 Settings that survive (`src/ui/SavedSettings.ts`)
+
+`localStorage` is a small string store per website (per *origin*: scheme + host + port, so
+`localhost:5173` and `localhost:4173` have separate settings). Settings are saved as JSON and **checked when
+read**: anything could be in there (an older version, a hand edit in the dev tools), so each value is used only
+if it has the right type and range. Some browsers block storage in private windows; then settings just aren't
+kept.
+
+The pause screen (the "Click to play" overlay) now has the settings: invert mouse Y, head bob, mouse speed. The
+C# game has no options screen yet; it's a web addition, because a browser player can't edit a source file.
+
+### 9.3 Pausing, the browser's way
+
+- **Esc** frees the mouse (the browser insists), which shows the overlay: that's the pause screen.
+- **Switching tabs**: the browser stops calling `requestAnimationFrame`, so the game simply stops; it also takes
+  the pointer lock back, so you come back to the pause screen. The loop caps a frame at 0.05 s, so the long gap
+  doesn't throw the player through a wall. Keys are cleared on `visibilitychange`, because a key held while
+  leaving never sends its keyup to us.
+
+### 9.4 Saving a file: "Download this map"
+
+The C# game writes `map-42.png` with `--savemap` or F12 (F12 belongs to the browser's dev tools here). A page
+can't write to your disk; it can offer a **download**: `canvas.toBlob` makes the PNG, `URL.createObjectURL`
+gives it a temporary address, and clicking a link with a `download` attribute saves it. Same file name as C#.
+
+### 9.5 Golden images in the browser (`golden.html`)
+
+`?shot` is the C# `--shot`: one frame with doors settled, no torch flicker and no head bob, at 1280 x 720,
+1:1 pixels. `golden.html` loads each C# golden view in a hidden `<iframe>` with `&shot`, waits for the game to
+say it has drawn (`document.body.dataset.shot = "ready"`), combines its two canvases and compares them with the
+C# picture.
+
+| View | Pixels within 8/255 of the C# picture | Mean difference |
+|---|---|---|
+| Start, Door_Closed, SecretDoor_Closed, SecretDoor_Open | 99.6% | 0.15/255 |
+| Overhead_DoorsOpen | 99.6% | 0.16/255 |
+| FullMap | 97.6% | 1.33/255 (the shrunk map's filtering) |
+
+Two web details it needed:
+
+- **`preserveDrawingBuffer: true`** (shot mode only). Normally WebGL may clear the canvas after it's shown, so
+  reading it later gives black. Keeping it costs a little speed, so only shots ask for it.
+- **`instanceof` fails across windows.** The iframe is another window with its own `HTMLCanvasElement` class,
+  so `canvas instanceof HTMLCanvasElement` is false for its canvases. The page checks `tagName` instead. (The
+  first run showed an empty column until this was fixed.)
+
+### 9.6 Episode notes
+
+**Title idea:** "A proper browser game: URLs, storage, downloads, and proof."
+
+**Before:** a game that only runs with its defaults. **After:** shareable links to any spot in any dungeon,
+remembered settings, a download button, and a page proving all six C# golden views match.
+
+**The lesson:** the browser replaces the OS: the URL is your command line, `localStorage` your settings file,
+a download your `File.Create`, and visibility events your "window lost focus". And a picture-comparison page
+turns "looks the same to me" into a number.
+
+**Show running order (suggestion):**
+1. Paste a `spawnat` link into a new tab: same view. Send it to a co-host.
+2. Change a setting, close the tab, come back: still set. Show it in the dev tools' Application tab.
+3. Switch tabs mid-walk: the game waits.
+4. `golden.html`, then break something on purpose (the fog colour) and watch the numbers.

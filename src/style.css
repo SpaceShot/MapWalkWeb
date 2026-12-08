@@ -74,3 +74,30 @@ body {
   inset: 0;
   pointer-events: none; /* clicks go through to the page */
 }
+
+/* The settings row on the pause screen (saved in localStorage). */
+#settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em 1.4em;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.5em;
+  padding: 0.7em 1.2em;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 8%);
+  cursor: default;
+  font-size: 0.95rem;
+}
+
+#settings label {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+}
+
+#settings button {
+  font: inherit;
+  padding: 0.3em 0.9em;
+  cursor: pointer;
+}

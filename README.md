@@ -32,26 +32,60 @@ Open the address, click the page, and play. Esc gives the mouse back.
 JavaScript modules, so the game never starts. `dist/` needs a web server, even a local one: `npm run preview`,
 or any static server such as `npx serve dist`. Any web host works the same way.
 
-## Controls (step W0: the first room)
+## Controls
 
 | Key | Action |
 |---|---|
-| Mouse | Look (vertical look is inverted by default) |
+| Mouse | Look (vertical look is inverted by default; change it on the pause screen) |
 | W A S D (or Up / Down arrows) | Walk |
 | Left / Right arrows | Turn |
 | Shift | Run |
-| I | Invert mouse Y on / off |
-| F / C / Z | Wireframe, reversed culling, depth test |
-| R | Back to the start |
-| Esc | Give the mouse back (pause) |
+| Space | Open or close the door in front of you. Secret doors look like wall: try the walls. |
+| M | The whole map |
+| Tab / Shift+Tab | Show or hide the minimap / move it to the next corner |
+| R | A new dungeon (random seed) |
+| F2 | Overhead camera (a debug aid) |
+| Esc | Give the mouse back and pause. The pause screen has the settings (saved in this browser) and "Download this map". |
+
+## Start options (the C# command line, as a web address)
+
+| Address | C# command line | What it does |
+|---|---|---|
+| `/?seed=42` | `dotnet run -- 42` | Seed 42 (without a seed: a random one) |
+| `&spawnat=38.5,8.5,270` | `--spawnat 38.5 8.5 270` | Start at world X, Z facing a compass bearing (0 = north, 90 = east) |
+| `&overhead` | `--overhead` | Start with the camera above the player |
+| `&map` | `--map` | Start on the full map |
+| `&opendoors` | `--opendoors` | Every door starts open |
+| `&shot` | `--shot file.png` | One still frame (doors settled, no flicker), used by `golden.html` |
+
+## Debug pages (with `npm run dev`)
+
+| Page | What it shows |
+|---|---|
+| `/grid.html?seed=42` | The dungeon as text, like the C# `GridText` |
+| `/map.html?seed=42` | The full-resolution pencil map (the C# `--savemap`), with a download link |
+| `/golden.html` | The C# golden-image views drawn by this port, next to the C# pictures, with the difference (reads `../MapWalk`) |
+
+## Conformance fixtures
+
+The tests compare this port with the C# game using fixtures in `tests/fixtures/`, written by the C# game's own code:
+`tools/FixtureExporter` (random numbers, dungeons, textures) and `tools/MapRecorder` (every stroke of the pencil
+map). They compile the C# sources from `../MapWalk` without writing anything there. After the C# game changes:
+
+```sh
+npm run fixtures   # needs the .NET SDK and the MapWalk repo next to this one
+```
 
 ## Repo layout
 
 | Folder | What's in it |
 |---|---|
-| `src/core` | Game state and rules. No DOM, no WebGL, so it can be tested in Node. |
-| `src/game` | The game loop, input, the game class. |
-| `src/world` | The 3D scene: geometry, materials. |
-| `src/ui` | Player settings (later: minimap, HUD). |
-| `tests` | Vitest tests. |
+| `src/core` | Game state and rules: random numbers, the dungeon generator, the player, doors. No DOM, no WebGL, so it is tested in Node. |
+| `src/game` | The game loop, input, start options, the game class. |
+| `src/world` | The 3D scene: meshes, textures, the BasicEffect shader. |
+| `src/map` | The pencil map. |
+| `src/ui` | Minimap, full map, settings. |
+| `src/debug` | The debug pages. |
+| `tests` | Vitest tests and the C# fixtures. |
+| `tools` | The C# fixture exporters. |
 | `docs` | How it works, the plan, decisions, and why three.js. |

@@ -17,6 +17,7 @@ import type { Game } from "./GameLoop";
 import type { Keyboard } from "./Keyboard";
 import { PlayerController } from "./PlayerController";
 import type { PointerLook } from "./PointerLook";
+import type { StartOptions } from "./StartOptions";
 
 // Colour numbers go to the screen unchanged, as in MonoGame (DECISIONS.md, 2026-12-07).
 ColorManagement.enabled = false;
@@ -59,17 +60,21 @@ export class DungeonGame implements Game {
   // Drawing and view state.
   private doorAnimator!: DoorAnimator;
   private map!: HTMLCanvasElement; // the pencil map, drawn once per dungeon (C#: _mapTexture)
-  private showMap = false;
+  private showMap: boolean;
   private pixelRatio = 1;
+  private spawnUsed = false;
 
-  constructor(private readonly services: GameServices, seed: number) {
-    this.renderer = new WebGLRenderer({ canvas: services.canvas, antialias: false });
+  constructor(private readonly services: GameServices, private readonly options: StartOptions) {
+    // preserveDrawingBuffer only for a still shot, so golden.html can read the picture back after it's shown.
+    this.renderer = new WebGLRenderer({ canvas: services.canvas, antialias: false, preserveDrawingBuffer: options.shot });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setClearColor(FogColor); // C#: Clear(DungeonRenderer.ClearColor)
     this.camera = new PerspectiveCamera(Tuning.fieldOfViewDegrees, 1, 0.02, 200);
     this.hudContext = context(services.hud);
     this.controller = new PlayerController(services.settings, services.keyboard, services.mouse);
-    this.newDungeon(seed);
+    this.showMap = options.showMap;
+    this.view.overhead = options.overhead;
+    this.newDungeon(options.seed ?? newSeed());
     this.resize();
     window.addEventListener("resize", () => { this.resize(); });
   }
@@ -78,16 +83,50 @@ export class DungeonGame implements Game {
   private newDungeon(seed: number): void {
     this.dungeon = new DungeonGenerator(seed).generate();
     this.doors = new DoorSet(this.dungeon);
+    if (this.options.openDoors) for (const door of this.doors.doors) this.doors.setOpen(door, true);
     this.player = Player.startInFirstRoom(this.dungeon, this.doors);
+    let message = `seed ${seed}`;
+    const spawn = this.options.spawnAt;
+    if (spawn && !this.spawnUsed) { // only the first dungeon, not after R
+      this.spawnUsed = true;
+      const placed = Player.trySpawnAt(this.dungeon, this.doors, spawn.x, spawn.z, spawn.facingDegrees);
+      if (typeof placed === "string") message += ` - spawn ignored: ${placed}`;
+      else this.player = placed;
+    }
     this.doorAnimator = new DoorAnimator(this.dungeon, this.doors);
     this.map = renderMapCanvas(this.dungeon);
     this.dungeonRenderer.load(this.dungeon, this.doors.doors);
-    this.services.status.textContent = `seed ${seed}`;
+    this.services.status.textContent = message;
     document.title = `MapWalk - seed ${seed}`;
+  }
+
+  get seed(): number {
+    return this.dungeon.seed;
+  }
+
+  /** The pencil map as a PNG file, named like the C# game's --savemap output. C#: `SaveMap()` (F12). */
+  downloadMap(): void {
+    this.map.toBlob((blob) => {
+      if (!blob) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `map-${this.dungeon.seed}.png`;
+      link.click(); // a click on a download link saves the file
+      setTimeout(() => { URL.revokeObjectURL(link.href); }, 10_000);
+    }, "image/png");
   }
 
   update(seconds: number): void {
     const keys = this.services.keyboard, hud = this.services.hudSettings;
+    if (this.options.shot) {
+      // A still shot must be the same every run: no input, no time passing (so no torch flicker or head bob),
+      // and doors already where they are heading. C#: the --shot branch of Update.
+      this.doorAnimator.settle();
+      this.view.update(this.player, 0, this.services.settings.headBob);
+      const [start, end] = this.view.overhead ? [60, 120] : [Tuning.fogStart, Tuning.fogEnd];
+      this.dungeonRenderer.update(start, end, (cell) => this.doorAnimator.eased(cell), 1);
+      return;
+    }
     if (keys.pressed("KeyR")) this.newDungeon(newSeed());
     if (keys.pressed("KeyM")) this.showMap = !this.showMap;
     if (keys.pressed("Tab")) {
@@ -122,6 +161,7 @@ export class DungeonGame implements Game {
 
     if (this.showMap) {
       drawFullMap(ctx, width, height, this.map, this.minimap, this.player);
+      this.shotTaken();
       return; // the map covers the screen: no need to draw the 3D
     }
 
@@ -134,13 +174,19 @@ export class DungeonGame implements Game {
       this.minimap.prepare(this.map, this.player, Math.round(minimapSizeFor(height) * this.pixelRatio));
       this.minimap.draw(ctx, width, height, hud.minimapCorner, this.pixelRatio);
     }
+    this.shotTaken();
+  }
+
+  /** In shot mode, tells golden.html the frame is ready to read. */
+  private shotTaken(): void {
+    if (this.options.shot) document.body.dataset.shot = "ready";
   }
 
   /** Match the drawing sizes to the window. C#: `OnClientSizeChanged`. */
   private resize(): void {
     const { canvas, hud } = this.services;
     // A HiDPI screen has more pixels than CSS pixels; draw at the real count, but no more than 2x.
-    this.pixelRatio = Math.min(window.devicePixelRatio, 2);
+    this.pixelRatio = this.options.shot ? 1 : Math.min(window.devicePixelRatio, 2); // a shot is always 1:1
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.camera.aspect = canvas.clientWidth / canvas.clientHeight;

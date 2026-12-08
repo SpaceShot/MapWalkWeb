@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MapWalk golden images</title>
+    <style>
+      body { background: #1b1814; color: #e8e0d0; font-family: system-ui, sans-serif; margin: 16px; }
+      table { border-collapse: collapse; }
+      td, th { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid #3a342c; }
+      canvas { width: 320px; height: 180px; display: block; }
+      iframe { position: absolute; left: -10000px; top: 0; width: 1280px; height: 720px; border: 0; }
+      .good { color: #9fd49f; } .bad { color: #f0a0a0; }
+    </style>
+  </head>
+  <body>
+    <h1>Golden images: this port next to the C# game</h1>
+    <p>
+      Each row draws one view with <code>&amp;shot</code> (1280 x 720, doors settled, no flicker) and compares it with the
+      C# game's approved picture in <code>../MapWalk/tests/MapWalk.Rendering.Tests/Approved</code>. Development only
+      (<code>npm run dev</code>): the dev server reads that folder.
+    </p>
+    <table>
+      <thead><tr><th>View</th><th>C# (golden)</th><th>This port</th><th>Difference x4</th><th>Result</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module" src="/src/debug/goldenPage.ts"></script>
+  </body>
+</html>
