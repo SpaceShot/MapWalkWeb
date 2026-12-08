@@ -850,6 +850,20 @@ kept.
 The pause screen (the "Click to play" overlay) now has the settings: invert mouse Y, head bob, mouse speed. The
 C# game has no options screen yet; it's a web addition, because a browser player can't edit a source file.
 
+**`&invert=0` / `&invert=1`** sets mouse Y from the address, a web addition with no C# flag. It's for one
+visit: the game uses it, but `localStorage` keeps the player's own choice (`saveSettings` takes the value to
+save separately), so opening someone's `&invert=0` link doesn't change your setting. Ticking the box on the
+pause screen does: that's a choice you made.
+
+```
+  saved: inverted ──► loadSettings ──► settings.invertMouseY = true
+  address: &invert=0 ─────────────────► settings.invertMouseY = false   (the game uses this)
+  saveSettings(..., invertToSave = true)  ──► saved: still inverted
+```
+
+In MonoGame you'd do the same with a command-line flag that overrides the config file for one run without
+writing it back.
+
 ### 9.3 Pausing, the browser's way
 
 - **Esc** frees the mouse (the browser insists), which shows the overlay: that's the pause screen.

@@ -4,11 +4,11 @@ import { loadSettings, saveSettings } from "../../src/ui/SavedSettings";
 
 describe("start options from the URL (C#: the command line)", () => {
   it("nothing given: a random seed, the normal start", () => {
-    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, shot: false });
+    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, shot: false, invertMouseY: undefined });
   });
   it("the golden-image views' flags", () => {
     const o = parseStartOptions("?seed=42&spawnat=38.5,8.5,270&opendoors&overhead&map&shot");
-    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, shot: true });
+    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, shot: true, invertMouseY: undefined });
   });
   it("facing is optional", () => {
     expect(parseStartOptions("?spawnat=3,4").spawnAt).toEqual({ x: 3, z: 4, facingDegrees: 0 });
@@ -18,6 +18,13 @@ describe("start options from the URL (C#: the command line)", () => {
     expect(parseStartOptions("?seed=1.5").seed).toBeUndefined();
     expect(parseStartOptions("?seed=99999999999").seed).toBeUndefined();
     expect(parseStartOptions("?spawnat=x,1").spawnAt).toBeUndefined();
+  });
+});
+
+describe("invert (web only: mouse Y for this visit)", () => {
+  it("on, off, or not given", () => {
+    const queries = ["", "?invert", "?invert=1", "?invert=on", "?invert=TRUE", "?invert=0", "?invert=off", "?invert=no", "?invert=maybe"];
+    expect(queries.map((q) => parseStartOptions(q).invertMouseY)).toEqual([undefined, true, true, true, true, false, false, false, undefined]);
   });
 });
 
@@ -39,6 +46,13 @@ describe("settings saved in localStorage", () => {
     saveSettings(storage, controls, hud);
     const again = loadSettings(storage);
     expect([again.controls.invertMouseY, again.controls.headBob, again.hud.minimapCorner]).toEqual([false, false, "TopRight"]);
+  });
+  it("mouse Y chosen by the address isn't saved: the saved choice stays", () => {
+    const storage = memory();
+    const { controls, hud } = loadSettings(storage);
+    controls.invertMouseY = false; // &invert=0
+    saveSettings(storage, controls, hud, true);
+    expect(loadSettings(storage).controls.invertMouseY).toBe(true);
   });
   it("junk in storage is ignored", () => {
     const storage = memory();

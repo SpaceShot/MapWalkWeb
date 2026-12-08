@@ -31,10 +31,14 @@ export function loadSettings(storage: Storage | undefined): { controls: ControlS
   return { controls, hud };
 }
 
-export function saveSettings(storage: Storage | undefined, controls: ControlSettings, hud: HudSettings): void {
+/**
+ * `invertToSave` is normally the setting itself. It differs when the address chose the mouse Y for this visit
+ * (`&invert=0`): the game uses that, but the player's saved choice stays as it was, unless they change it here.
+ */
+export function saveSettings(storage: Storage | undefined, controls: ControlSettings, hud: HudSettings, invertToSave = controls.invertMouseY): void {
   try {
     const saved: Saved = {
-      invertMouseY: controls.invertMouseY, headBob: controls.headBob, mouseSensitivity: controls.mouseSensitivity,
+      invertMouseY: invertToSave, headBob: controls.headBob, mouseSensitivity: controls.mouseSensitivity,
       minimapVisible: hud.minimapVisible, minimapCorner: hud.minimapCorner,
     };
     storage?.setItem(Key, JSON.stringify(saved));

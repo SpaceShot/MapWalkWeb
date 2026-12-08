@@ -10,6 +10,7 @@ export interface SpawnPoint { readonly x: number; readonly z: number; readonly f
  *   --spawnat 38.5 8.5 270                   &spawnat=38.5,8.5,270
  *   --overhead  --map  --opendoors           &overhead  &map  &opendoors
  *   --shot file.png                          &shot   (one settled frame, for golden.html)
+ *   (settings screen only)                   &invert=0, &invert=1  (mouse Y for this visit)
  * ```
  * Pure: it takes the query string, so the tests can call it without a browser.
  */
@@ -20,6 +21,11 @@ export interface StartOptions {
   readonly showMap: boolean;
   readonly openDoors: boolean;
   readonly shot: boolean;
+  /**
+   * Web only: mouse Y inverted (true) or not (false) for this visit, over the saved setting; undefined = not given.
+   * `&invert` alone means inverted. A shared link, or a quick test, can pick the look direction without the settings.
+   */
+  readonly invertMouseY: boolean | undefined;
 }
 
 export function parseStartOptions(query: string): StartOptions {
@@ -42,5 +48,15 @@ export function parseStartOptions(query: string): StartOptions {
     showMap: params.has("map"),
     openDoors: params.has("opendoors"),
     shot: params.has("shot"),
+    invertMouseY: onOff(params.get("invert")),
   };
+}
+
+/** A yes/no option: present with no value, or 1/true/on/yes, is true; 0/false/off/no is false; anything else, undefined. */
+function onOff(text: string | null): boolean | undefined {
+  if (text === null) return undefined;
+  const value = text.trim().toLowerCase();
+  if (["", "1", "true", "on", "yes"].includes(value)) return true;
+  if (["0", "false", "off", "no"].includes(value)) return false;
+  return undefined;
 }

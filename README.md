@@ -59,6 +59,7 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | `&map` | `--map` | Start on the full map |
 | `&opendoors` | `--opendoors` | Every door starts open |
 | `&shot` | `--shot file.png` | One still frame (doors settled, no flicker), used by `golden.html` |
+| `&invert=0` / `&invert=1` | (none) | Mouse Y not inverted / inverted for this visit; the saved setting is kept |
 
 ## Debug pages (with `npm run dev`)
 

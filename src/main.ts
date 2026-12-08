@@ -30,6 +30,11 @@ const mouse = new PointerLook(canvas);
 // Settings survive closing the tab (localStorage). A still shot uses the defaults, so it's the same for everyone.
 const storage = options.shot ? undefined : window.localStorage;
 const { controls: settings, hud: hudSettings } = loadSettings(storage);
+// `&invert=0` / `&invert=1` picks the mouse Y for this visit only: the saved choice is kept unless the player
+// changes the box in the settings.
+let invertToSave = settings.invertMouseY;
+if (options.invertMouseY !== undefined) settings.invertMouseY = options.invertMouseY;
+const save = (): void => { saveSettings(storage, settings, hudSettings, invertToSave); };
 
 const game = new DungeonGame({ canvas, hud, status, keyboard, mouse, settings, hudSettings }, options);
 
@@ -49,7 +54,7 @@ mouse.onChange = (locked) => {
   keyboard.enabled = locked;
   if (!locked) {
     keyboard.clear();
-    saveSettings(storage, settings, hudSettings); // Tab / Shift+Tab may have changed the minimap
+    save(); // Tab / Shift+Tab may have changed the minimap
   }
 };
 
@@ -66,9 +71,10 @@ const settingsChanged = (): void => {
   settings.invertMouseY = invert.checked;
   settings.headBob = headBob.checked;
   settings.mouseSensitivity = Number(sensitivity.value);
-  saveSettings(storage, settings, hudSettings);
+  save();
 };
-for (const input of [invert, headBob, sensitivity]) input.addEventListener("input", settingsChanged);
+for (const input of [headBob, sensitivity]) input.addEventListener("input", settingsChanged);
+invert.addEventListener("input", () => { invertToSave = invert.checked; settingsChanged(); });
 
 element("download-map", HTMLButtonElement).addEventListener("click", () => { game.downloadMap(); });
 
