@@ -3,6 +3,7 @@ import { Keyboard } from "./game/Keyboard";
 import { PointerLook } from "./game/PointerLook";
 import { DungeonGame } from "./game/DungeonGame";
 import { ControlSettings } from "./ui/ControlSettings";
+import { HudSettings } from "./ui/HudSettings";
 
 /**
  * The entry point: MonoGame's Program.cs. index.html loads this file; it finds the page's
@@ -16,6 +17,7 @@ function element<T extends HTMLElement>(id: string, type: new () => T): T {
 }
 
 const canvas = element("game", HTMLCanvasElement);
+const hud = element("hud", HTMLCanvasElement);
 const overlay = element("overlay", HTMLElement);
 const status = element("status", HTMLElement);
 const lockProblem = element("lock-problem", HTMLElement);
@@ -41,4 +43,5 @@ mouse.onChange = (locked) => {
 };
 
 const seed = Number.parseInt(new URLSearchParams(location.search).get("seed") ?? "", 10);
-runGameLoop(new DungeonGame(canvas, keyboard, mouse, settings, status, Number.isNaN(seed) ? 42 : seed));
+const services = { canvas, hud, status, keyboard, mouse, settings, hudSettings: new HudSettings() };
+runGameLoop(new DungeonGame(services, Number.isNaN(seed) ? 42 : seed));

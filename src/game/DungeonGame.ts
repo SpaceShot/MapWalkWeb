@@ -2,13 +2,16 @@ import { ColorManagement, LinearSRGBColorSpace, PerspectiveCamera, WebGLRenderer
 import { DoorSet } from "../core/dungeon/DoorSet";
 import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
 import type { DungeonGrid } from "../core/dungeon/DungeonGrid";
-import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
-import { TorchLight } from "../core/world/TorchLight";
 import { DoorAnimator } from "../core/world/DoorAnimator";
+import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
 import { Player } from "../core/world/Player";
+import { TorchLight } from "../core/world/TorchLight";
 import { Tuning } from "../core/world/Tuning";
-
+import { renderMapCanvas } from "../map/CanvasMapSink";
 import type { ControlSettings } from "../ui/ControlSettings";
+import { drawFullMap } from "../ui/FullMap";
+import type { HudSettings } from "../ui/HudSettings";
+import { context, Minimap, minimapSizeFor } from "../ui/Minimap";
 import { DungeonRenderer, FogColor } from "../world/DungeonRenderer";
 import type { Game } from "./GameLoop";
 import type { Keyboard } from "./Keyboard";
@@ -23,79 +26,126 @@ export function newSeed(): number {
   return 1 + Math.floor(Math.random() * 999_999);
 }
 
+/** The page elements and services the game uses (MonoGame: the Game's window, GraphicsDevice and input). */
+export interface GameServices {
+  readonly canvas: HTMLCanvasElement; // the 3D view (WebGL)
+  readonly hud: HTMLCanvasElement; // the 2D layer on top (minimap, full map)
+  readonly status: HTMLElement;
+  readonly keyboard: Keyboard;
+  readonly mouse: PointerLook;
+  readonly settings: ControlSettings;
+  readonly hudSettings: HudSettings;
+}
+
 /**
  * The game: the dungeon, the player and the doors, updated and drawn every frame. C#: `Game1.cs`.
- * Game state (grid, doors, player) is kept apart from drawing (renderer, animator) and input (controller).
+ * Game state (grid, doors, player) is kept apart from drawing (renderer, animator, map) and input (controller).
  */
 export class DungeonGame implements Game {
   private readonly renderer: WebGLRenderer;
   private readonly camera: PerspectiveCamera;
+  private readonly hudContext: CanvasRenderingContext2D;
   private readonly dungeonRenderer = new DungeonRenderer();
   private readonly controller: PlayerController;
   private readonly view = new FirstPersonCamera(); // C#: _camera (here "camera" is three's PerspectiveCamera)
   private readonly torch = new TorchLight();
+  private readonly minimap = new Minimap();
 
   // Game state.
   private dungeon!: DungeonGrid;
   private doors!: DoorSet;
   private player!: Player;
-  private doorAnimator!: DoorAnimator;
 
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly keyboard: Keyboard,
-    mouse: PointerLook,
-    private readonly settings: ControlSettings,
-    private readonly status: HTMLElement,
-    seed: number,
-  ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: false });
+  // Drawing and view state.
+  private doorAnimator!: DoorAnimator;
+  private map!: HTMLCanvasElement; // the pencil map, drawn once per dungeon (C#: _mapTexture)
+  private showMap = false;
+  private pixelRatio = 1;
+
+  constructor(private readonly services: GameServices, seed: number) {
+    this.renderer = new WebGLRenderer({ canvas: services.canvas, antialias: false });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setClearColor(FogColor); // C#: Clear(DungeonRenderer.ClearColor)
     this.camera = new PerspectiveCamera(Tuning.fieldOfViewDegrees, 1, 0.02, 200);
-    this.controller = new PlayerController(settings, keyboard, mouse);
+    this.hudContext = context(services.hud);
+    this.controller = new PlayerController(services.settings, services.keyboard, services.mouse);
     this.newDungeon(seed);
     this.resize();
     window.addEventListener("resize", () => { this.resize(); });
   }
 
-  /** Generates a dungeon, places the player and builds the 3D scene. C#: `NewDungeon(seed)`. */
+  /** Generates a dungeon, places the player, draws its pencil map (once) and builds the 3D scene. C#: `NewDungeon`. */
   private newDungeon(seed: number): void {
     this.dungeon = new DungeonGenerator(seed).generate();
     this.doors = new DoorSet(this.dungeon);
     this.player = Player.startInFirstRoom(this.dungeon, this.doors);
     this.doorAnimator = new DoorAnimator(this.dungeon, this.doors);
+    this.map = renderMapCanvas(this.dungeon);
     this.dungeonRenderer.load(this.dungeon, this.doors.doors);
-    this.status.textContent = `seed ${seed}`;
+    this.services.status.textContent = `seed ${seed}`;
     document.title = `MapWalk - seed ${seed}`;
   }
 
   update(seconds: number): void {
-    if (this.keyboard.pressed("KeyR")) this.newDungeon(newSeed());
-    if (this.keyboard.pressed("F2")) this.view.overhead = !this.view.overhead; // debug aid: look down on the player
-    const result = this.controller.update(this.player, seconds);
-    if (result === "FoundSecretDoor") this.status.textContent = "A secret door!";
-    this.keyboard.endFrame();
+    const keys = this.services.keyboard, hud = this.services.hudSettings;
+    if (keys.pressed("KeyR")) this.newDungeon(newSeed());
+    if (keys.pressed("KeyM")) this.showMap = !this.showMap;
+    if (keys.pressed("Tab")) {
+      if (keys.isDown("ShiftLeft") || keys.isDown("ShiftRight")) {
+        hud.nextMinimapCorner(); // Shift+Tab: move it to the next corner
+        hud.minimapVisible = true; // (and show it, if it was hidden)
+      } else hud.minimapVisible = !hud.minimapVisible; // Tab: show or hide
+    }
+    if (keys.pressed("F2")) this.view.overhead = !this.view.overhead; // debug aid: look down on the player
+
+    // While the full map is up, the player stands still. (C# also frees the mouse; here Esc does that.)
+    if (this.showMap) this.services.mouse.takeMovement();
+    else {
+      const result = this.controller.update(this.player, seconds);
+      if (result === "FoundSecretDoor") this.services.status.textContent = "A secret door!";
+    }
+    keys.endFrame();
 
     this.doorAnimator.update(seconds);
     this.torch.update(seconds);
-    this.view.update(this.player, seconds, this.settings.headBob);
+    this.view.update(this.player, seconds, this.services.settings.headBob);
     // From above, push the fog far away so the whole neighbourhood shows.
     const [fogStart, fogEnd] = this.view.overhead ? [60, 120] : [Tuning.fogStart, Tuning.fogEnd];
     this.dungeonRenderer.update(fogStart, fogEnd, (cell) => this.doorAnimator.eased(cell), this.torch.brightness);
   }
 
   draw(): void {
+    const ctx = this.hudContext, hud = this.services.hudSettings;
+    const width = this.services.hud.clientWidth, height = this.services.hud.clientHeight;
+    ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0); // draw in CSS pixels, sharp on HiDPI
+    ctx.clearRect(0, 0, width, height);
+
+    if (this.showMap) {
+      drawFullMap(ctx, width, height, this.map, this.minimap, this.player);
+      return; // the map covers the screen: no need to draw the 3D
+    }
+
     const { eye, target } = this.view;
     this.camera.position.set(eye.x, eye.y, eye.z);
     this.camera.lookAt(target.x, target.y, target.z);
     this.renderer.render(this.dungeonRenderer.scene, this.camera);
+
+    if (hud.minimapVisible) {
+      this.minimap.prepare(this.map, this.player, Math.round(minimapSizeFor(height) * this.pixelRatio));
+      this.minimap.draw(ctx, width, height, hud.minimapCorner, this.pixelRatio);
+    }
   }
 
+  /** Match the drawing sizes to the window. C#: `OnClientSizeChanged`. */
   private resize(): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
-    this.camera.aspect = this.canvas.clientWidth / this.canvas.clientHeight;
+    const { canvas, hud } = this.services;
+    // A HiDPI screen has more pixels than CSS pixels; draw at the real count, but no more than 2x.
+    this.pixelRatio = Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    this.camera.aspect = canvas.clientWidth / canvas.clientHeight;
     this.camera.updateProjectionMatrix();
+    hud.width = Math.round(hud.clientWidth * this.pixelRatio);
+    hud.height = Math.round(hud.clientHeight * this.pixelRatio);
   }
 }

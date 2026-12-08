@@ -16,6 +16,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 5. Step W4: Walking for real
 6. Step W5: Feel
 7. Step W6: The pencil map
+8. Step W7: Minimap and full map
 
 ---
 
@@ -756,3 +757,65 @@ out SpriteBatch without touching the code under test.
 2. Remove one `Math.fround` from `PencilPen.ts`: the test says which piece is the first to differ.
 3. `FakeGraphics.cs`: a SpriteBatch that writes instead of draws.
 4. The 1x3 stroke texture as a canvas gradient.
+
+---
+
+## 8. Step W7: Minimap and full map
+
+**Goal:** the C# HUD: a torn scrap of the pencil map in a corner, centred on you, with a red arrow (Tab hides it,
+Shift+Tab moves it round the corners), and M for the whole map with a "you are here" arrow.
+
+### 8.1 Two canvases, one on top of the other
+
+```
+  index.html:  <canvas id="game">   three.js, WebGL: the 3D dungeon
+               <canvas id="hud">    Canvas 2D, transparent, pointer-events: none: minimap and full map
+               <div id="overlay">   HTML: "Click to play"
+```
+
+**In MonoGame you'd...** draw the 3D, then `SpriteBatch.Begin` and draw the HUD on top, in one back buffer. A
+web page can simply stack elements: the browser composites the WebGL canvas, the 2D canvas and the HTML on
+top of each other for free. Each canvas has its own drawing API, so the 3D never has to know about the HUD.
+
+### 8.2 The torn scrap (`src/ui/Minimap.ts`, `HudTextures.ts`)
+
+Each frame, like the C# render target, an off-screen canvas gets: the part of the map around the player, the
+arrow, the dark rim, then the torn shape **cut out**:
+
+```
+  MonoGame                                          Canvas 2D
+  custom BlendState CutOut:                         ctx.globalCompositeOperation = "destination-in"
+    colour = source * 0 + destination * source.a    (keep what's there, where the new drawing is opaque)
+  SpriteBatch.Draw(scrap, ..., rotation: tilt)      ctx.translate + ctx.rotate + drawImage
+  Color.Black * 0.5 tint (the shadow)               a black copy of the mask, drawn with globalAlpha 0.5
+```
+
+The arrow, the mask and the rim are painted by pure functions that match the C# pixels exactly (hashes from the
+MapRecorder, and the torn edges number for number). SpriteBatch wants **premultiplied** colours (rgb already
+multiplied by alpha); `ImageData` wants straight ones, so `toCanvas` divides by alpha on the way in.
+
+### 8.3 HiDPI
+
+The HUD canvas has `devicePixelRatio` times as many pixels as CSS pixels (at most 2x, like the 3D). Drawing
+code works in CSS pixels after `ctx.setTransform(ratio, 0, 0, ratio, 0, 0)`, and the scrap is prepared at full
+resolution, so the pencil lines stay sharp on a laptop screen at 150% or 200%.
+
+### 8.4 One difference from the C# game
+
+In C#, the full map frees the mouse cursor. Here the pointer stays locked and the player just stands still; Esc
+frees the mouse as always. (Unlocking would bring up "Click to play", which is the pause screen.)
+
+### 8.5 Episode notes
+
+**Title idea:** "A scrap of paper: HUDs with Canvas 2D."
+
+**Before:** a 3D view with no way to know where you are. **After:** the C# minimap and full map, pixel-for-pixel
+textures, in a second canvas layered over the first.
+
+**The lesson:** the web's layering is free: stack canvases and HTML instead of drawing everything into one
+buffer. And Canvas 2D's compositing modes are blend states with names: `destination-in` *is* the C# CutOut.
+
+**Show running order (suggestion):**
+1. Tab, Shift+Tab, M, in both games side by side.
+2. The CutOut blend state next to `destination-in`.
+3. Premultiplied vs straight alpha: draw the arrow without converting, see the dark fringe.

@@ -9,13 +9,15 @@
   <body>
     <!-- three.js draws into this canvas: our "window" and back buffer. -->
     <canvas id="game"></canvas>
+    <!-- A 2D canvas on top for the minimap and the full map (MonoGame: SpriteBatch after the 3D). -->
+    <canvas id="hud"></canvas>
 
     <!-- Plain HTML on top of the canvas: the browser gives us text and layout for free. -->
     <div id="overlay">
       <h1>MapWalk</h1>
       <p class="click">Click to play</p>
       <p>Mouse look &middot; W A S D walk &middot; Shift run &middot; arrows turn</p>
-      <p>Space opens doors (try the walls too) &middot; R new dungeon &middot; F2 overhead view</p>
+      <p>Space opens doors (try the walls too) &middot; M map &middot; Tab minimap (Shift+Tab moves it) &middot; R new dungeon &middot; F2 overhead</p>
       <p class="small">Esc gives the mouse back</p>
       <p id="lock-problem" class="problem"></p>
     </div>

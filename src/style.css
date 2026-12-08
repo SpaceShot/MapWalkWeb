@@ -9,7 +9,8 @@ body {
   color: #eee;
 }
 
-#game {
+#game,
+#hud {
   display: block; /* a canvas is inline by default, which leaves a gap under it */
   width: 100vw;
   height: 100vh;
@@ -66,4 +67,10 @@ body {
   max-width: 40em;
   margin-top: 1.5em;
   color: #f99;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none; /* clicks go through to the page */
 }
