@@ -1,0 +1,303 @@
+# How MapWalkWeb works
+
+A learning guide to the browser port of MapWalk, written for someone who knows **C# and 2D MonoGame** and
+has seen the C# MapWalk series, but hasn't made a web game. One section per step of `PLAN.md`, each with
+**Episode notes** for TheDevTalkShow.
+
+The C# game's own guide (`MapWalk/docs/HOW-IT-WORKS.md`) explains the 3D ideas themselves (vertices, winding,
+matrices, the depth buffer). This guide doesn't repeat them: it explains **what changes in a browser**.
+
+## Contents
+0. The big picture: MonoGame words, web words
+1. Step W0: Hello, browser
+
+---
+
+## 0. The big picture: MonoGame words, web words
+
+A web game is a web page. The browser downloads a few files (HTML, JavaScript, CSS), runs the JavaScript,
+and the JavaScript draws into a `<canvas>` element with **WebGL**, the browser's version of OpenGL ES.
+three.js is a library on top of WebGL, about as far above it as MonoGame's `GraphicsDevice` +
+`BasicEffect` are above OpenGL.
+
+| In the C# repo | Here | Notes |
+|---|---|---|
+| .NET SDK, `dotnet` | Node.js, `npm` | Node runs the *tools* (build, tests). The game itself runs in the browser, not in Node. |
+| `MapWalk.csproj` + NuGet | `package.json` + npm | `npm install` = restore. Packages land in `node_modules/` (never committed). |
+| C# compiler | TypeScript (`tsc`) | TypeScript is JavaScript with types. Browsers only run JavaScript, so the types are checked, then removed. |
+| `Nullable`, analyzers, warnings as errors | `"strict": true` in `tsconfig.json`, ESLint with `--max-warnings 0` | Same idea: catch bugs before running. |
+| xUnit, `dotnet test` | Vitest, `npm test` | Very similar shape: `describe` / `it` / `expect`. |
+| `dotnet run` | `npm run dev` (Vite) | Vite serves the game to your browser and reloads it when you save a file. |
+| `dotnet publish` | `npm run build` (Vite) | Bundles everything into a few static files in `dist/`. No server code: any web host can serve them. |
+| `Program.cs` | `src/main.ts` (loaded by `index.html`) | The entry point. |
+| `Game.Run()`: Update, Draw, repeat | `requestAnimationFrame` loop (`GameLoop.ts`) | We write the loop ourselves; it's 15 lines. |
+| `GraphicsDevice` + window | `WebGLRenderer` + `<canvas>` | |
+| `Keyboard.GetState()` | `keydown` / `keyup` events (`Keyboard.ts`) | The browser pushes events; we keep the state. |
+| `Mouse.SetPosition` (recentre) | Pointer Lock API (`PointerLook.ts`) | A page may not move your cursor. |
+| `SpriteFont` text for a HUD | HTML elements over the canvas | The page is a free UI layer: text, layout, fonts. |
+
+The **layout mirrors the C# repo**, so a file here can be read next to its C# original:
+
+```
+ src/core/    game state and rules     <-> src/MapWalk.Core/   (no DOM, no WebGL: tested in Node)
+ src/game/    loop, input, the game    <-> Program.cs, Game1.cs
+ src/world/   the 3D scene             <-> src/MapWalk/World/
+ src/map/     the pencil map (later)   <-> src/MapWalk/Map/
+ src/ui/      settings, HUD            <-> src/MapWalk/UI/
+ tests/       Vitest                   <-> tests/MapWalk.Tests/
+```
+
+---
+
+## 1. Step W0: Hello, browser
+
+**The scene is the C# World samples 1 and 2:** the coloured room with a pillar, mouse look, WASD walking with no
+collision, and the same teaching toggles. Viewers know exactly what it should look like, so the episode can be
+all about the browser.
+
+### 1.1 The toolchain, file by file
+
+```
+ package.json      the project file: name, scripts (npm run ...), dependencies
+ package-lock.json exact versions of every package, so everyone gets the same ones (commit it)
+ tsconfig.json     TypeScript settings ("strict" and friends)
+ vite.config.ts    the dev server and bundler; also the test runner's settings
+ eslint.config.js  lint rules
+ index.html        the page: a canvas, an overlay, and one <script> tag
+ src/              the game (TypeScript)
+ tests/            the tests (TypeScript)
+```
+
+`package.json` has two lists. **dependencies** ship with the game: only `three`. **devDependencies** are tools
+used while building and never reach the player: TypeScript, Vite, Vitest, ESLint, and `@types/three` (three.js
+is written in JavaScript; this package describes its types to TypeScript, so you get IntelliSense and errors).
+
+The `scripts` are named commands. `npm run check` runs three of them in a row and stops at the first failure:
+
+```
+ npm run check  =  tsc --noEmit         (type errors?)
+                && eslint --max-warnings 0 .   (lint problems?)
+                && vitest run           (tests failing?)
+```
+
+TypeScript's `strict` mode is the closest thing to C#'s nullable reference types. A few extra flags make it
+stricter still. The one you'll notice is `noUncheckedIndexedAccess`: `array[i]` has type `T | undefined`, because
+JavaScript returns `undefined` (rather than throwing) for a missing index. C# would throw
+`IndexOutOfRangeException`; TypeScript makes you say what happens instead.
+
+### 1.2 The page
+
+`index.html` is tiny: a `<canvas id="game">` for three.js to draw in, a `<div id="overlay">` with the title and
+controls, a `<div id="status">` for the toggle states, and `<script type="module" src="/src/main.ts">`.
+
+The browser can't run `.ts` files. While developing, **Vite** translates each file to JavaScript as the browser
+asks for it (that's why `npm run dev` starts instantly). For `npm run build`, Vite **bundles** everything (our code
+and three.js) into one minified `.js` file in `dist/assets/`, and rewrites the `<script>` tag to point at it.
+
+**`dist/` needs a web server; double-clicking `index.html` shows the page but the game never starts.** The built
+files are plain JavaScript (no TypeScript is left), but Vite emits `<script type="module" crossorigin>`.
+Browsers load module scripts under the same rules as a request to another website (CORS), and a page opened
+from disk has the origin `null`, which those rules refuse. The console says something like "blocked by CORS
+policy". Served over `http://` (`npm run preview`, `npx serve dist`, or any web host), the same files work. In
+MonoGame terms: `dotnet publish` output runs anywhere; a web build runs on anything that *serves* it.
+
+The overlay and status line are plain HTML on top of the canvas (`position: fixed` in `style.css`). In MonoGame,
+text on screen means a `SpriteFont` and `SpriteBatch.DrawString`. In a browser, the page already knows text,
+fonts and layout, so a HUD can be HTML. (The pencil map and minimap stay drawn by code, as in C#.)
+
+`main.ts` finds those elements by id. Its `element("game", HTMLCanvasElement)` helper checks the type at run
+time too: TypeScript types are erased when the code runs, so a typo in `index.html` would otherwise only show up
+later as a confusing `undefined`.
+
+### 1.3 The game loop (`src/game/GameLoop.ts`)
+
+MonoGame owns the loop and calls you. In a browser you ask for each frame yourself:
+
+```
+ requestAnimationFrame(frame)
+         |
+         v   (just before the browser next paints the screen: usually 60 times a second,
+ frame(now)   or 120/144 on a fast monitor)
+         |
+         +--> seconds = min(now - last, 0.05 s)     MonoGame: gameTime.ElapsedGameTime, capped as in Game1
+         +--> game.update(seconds)
+         +--> game.draw()
+         +--> requestAnimationFrame(frame)          ask for the next frame
+```
+
+There's no fixed 60 Hz here (MonoGame's `IsFixedTimeStep`): the loop runs at the monitor's rate, and everything
+that moves is multiplied by `seconds`, so speed is per second, not per frame. When the tab is hidden the browser
+stops calling `frame` altogether, which is why the 0.05 s cap matters even more than on the desktop.
+
+### 1.4 The keyboard (`src/game/Keyboard.ts`)
+
+You can't ask a browser "is W down?". It sends **events**: `keydown` (repeated while held) and `keyup`.
+`Keyboard` keeps a `Set` of keys that are down, and the game reads it once a frame, exactly like
+`KeyboardState`. `pressed()` compares with last frame's set, like MapWalk's `Pressed()` helper.
+
+Three browser-only details:
+
+1. **`event.code`, not `event.key`.** `code` names the key's *position* (`"KeyW"`), `key` names the letter it
+   types. With `code`, WASD stays under your left hand on a French AZERTY keyboard, where those keys type ZQSD.
+2. **`preventDefault()` for game keys.** Space scrolls the page, arrows scroll, Tab moves the focus. Cancelling
+   the event stops the browser doing that.
+3. **Stuck keys.** If you hold W and click another window, the `keyup` goes to that window. Without care, the
+   player walks on forever. `Keyboard` forgets every key when the window loses focus (`blur`) or the game pauses.
+
+### 1.5 Mouse look with Pointer Lock (`src/game/PointerLook.ts`)
+
+MapWalk's mouse look recentres the hidden cursor every frame (`Mouse.SetPosition`) and turns by how far it
+moved. **A web page isn't allowed to move your cursor**, for good reason. Instead, the page asks the browser to
+**lock** the pointer to the canvas:
+
+```
+ "Click to play" --click--> requestPointerLock() --> LOCKED: cursor hidden, never hits a screen edge,
+        ^                                                    each mousemove has movementX / movementY
+        |                                                    (= MapWalk's "distance from the centre")
+        +------------ overlay back <-- UNLOCKED <-- Esc (always: a browser rule, can't be changed)
+```
+
+- **The click is required.** The browser grants the lock only during a real user click, so a page can't grab
+  your mouse on its own. That's why there's a "Click to play" overlay, and why it comes back after Esc.
+- **Esc belongs to the browser.** It always releases the lock, so in the web version Esc means "pause", never
+  "quit" (and a web page can't close its own tab anyway).
+- **Add up the moves.** Several `mousemove` events can arrive between two frames; `PointerLook` adds them up
+  and `takeMovement()` hands over the total and starts again from zero.
+- **Skip the first move.** Some browsers report one big jump right after locking. MapWalk skips its first frame
+  for the same reason (`_mouseCentered`).
+- **`unadjustedMovement: true`** asks for raw mouse counts without the operating system's pointer
+  acceleration, so the same hand movement always turns the same amount. Browsers that don't support it throw
+  `NotSupportedError`, and we ask again without it.
+- **It can be refused.** A page shown inside another page (an `<iframe>`) may not be allowed the lock; the
+  overlay then says so instead of doing nothing. (An editor's built-in preview pane is often such a frame, so mouse
+  look is best tried in a real browser tab.)
+
+The look and walk maths is the C# sample's, in `src/core/Facing.ts`: yaw is a compass bearing (0 = north = -Z,
++90° = east = +X), `forward = (sin yaw, -cos yaw)`, `right = (cos yaw, sin yaw)`, and the look direction adds
+the pitch. In C# those lived on a `Vector2` whose `.Y` meant the world's **Z**; here the floor vector is
+`{ x, z }`, so the name says what it is.
+
+### 1.6 three.js for a MonoGame developer (`src/game/RoomGame.ts`, `src/world/FirstRoom.ts`)
+
+```
+  MonoGame                                      three.js
+  GraphicsDevice + back buffer              ->  WebGLRenderer + <canvas>
+  VertexBuffer + IndexBuffer                ->  BufferGeometry (attributes + index)
+  BasicEffect (+ its render states)         ->  a Material
+  DrawIndexedPrimitives(...) each frame     ->  a Mesh (geometry + material), added to a Scene once
+  World matrix                              ->  each Mesh's position / rotation / scale
+  View + Projection matrices                ->  a Camera
+  Clear + all the Draw calls                ->  renderer.render(scene, camera)
+```
+
+The biggest change in thinking: MonoGame is **immediate**. Every frame, `Draw` says "draw this buffer with
+this effect, now". three.js is **retained**: you build a **scene** of meshes once, and every frame you say
+"render the scene from this camera". three works out the draw calls. Moving something means changing its
+`position`, not drawing it somewhere else.
+
+**Geometry.** `FirstRoom.ts` builds the room exactly as the C# sample does: a `quad(a, b, c, d, normal, colour)`
+helper pushes 4 corners and 6 indices into plain number arrays, then `build()` wraps them in a `BufferGeometry`:
+
+```ts
+geometry.setAttribute("position", new Float32BufferAttribute(positions, 3)); // x, y, z per vertex
+geometry.setAttribute("color",    new Float32BufferAttribute(colors, 3));    // r, g, b per vertex
+geometry.setIndex(indices);
+```
+
+That's `VertexPositionColor[]` + `short[]`, with each vertex field in its own flat array (an *attribute*).
+three uploads them to the GPU the first time the mesh is drawn.
+
+**Winding is the other way round.** Same axes as MonoGame (right-handed, +Y up, forward is -Z), so every corner
+position is copied unchanged. But:
+
+```
+  MonoGame:  front face = corners CLOCKWISE on screen         (default CullCounterClockwise)
+  three.js:  front face = corners COUNTER-CLOCKWISE on screen (OpenGL's and WebGL's default)
+```
+
+So `quad()` keeps the C# test, `cross(b - a, c - a) · normal`, and does the opposite with the answer. Forget
+this and the room is inside-out: you'd see it from outside and nothing from inside. (Press **C** to see that.)
+
+**Materials hold the render states.** `MeshBasicMaterial({ vertexColors: true })` is `BasicEffect` with
+`VertexColorEnabled` and no lighting. What MonoGame keeps on the `GraphicsDevice` (`RasterizerState`,
+`DepthStencilState`), three keeps on the material, so the toggles change material properties:
+
+| Key | C# sample | three.js |
+|---|---|---|
+| F | `FillMode.WireFrame` | `material.wireframe = true` |
+| C | `CullMode.CullClockwiseFace` | `material.side = BackSide` (draw only back faces) |
+| Z | `DepthStencilState.None` | `material.depthTest = false`, `depthWrite = false` |
+
+**Draw order.** three sorts solid meshes front to back on its own (it saves the GPU work). The Z toggle only
+teaches something if the pillar is drawn *first* and the room second, as in the C# sample, so `renderOrder`
+fixes that order. With the depth test off, the room's far wall then paints over the pillar.
+
+**The camera.** `PerspectiveCamera(60, aspect, 0.05, 100)` is `CreatePerspectiveFieldOfView` with the field of
+view in **degrees**. Each frame, `camera.position.copy(eye)` and `camera.lookAt(eye + look)` do what
+`Matrix.CreateLookAt(eye, eye + look, Vector3.Up)` did.
+
+**Window size.** The canvas fills the page (CSS). On every `resize` event, `RoomGame.resize()` sets the drawing
+size and the camera's aspect, like `OnClientSizeChanged` + `ApplyChanges()` in Game1. One web extra:
+`devicePixelRatio`. With Windows display scaling at 150%, a 1000-pixel-wide window is really 1500 screen
+pixels. Drawing at the real pixel count keeps edges sharp; it's capped at 2x so a 3x laptop screen doesn't
+cost 9 times the pixels.
+
+### 1.7 Colours: switching off three.js's colour management
+
+three.js assumes you want physically based rendering: it treats colours you give it as **sRGB**, converts them
+to **linear** values to do lighting maths, and converts back to sRGB on the way to the screen. That's the right
+thing for realistic scenes, and it's not what MonoGame's `BasicEffect` does. `BasicEffect` takes the colour numbers
+as they are, does its maths on them, and writes the result straight to the screen.
+
+To make the web version look like the C# one, `RoomGame.ts` turns both conversions off:
+
+```ts
+ColorManagement.enabled = false;                       // colours you give three stay as they are
+renderer.outputColorSpace = LinearSRGBColorSpace;      // no conversion on the way to the screen
+```
+
+Numbers in, same numbers out. The screenshot of the browser version and the C# sample show the same colours.
+This will matter more in W3, when lights and fog arrive: with three's defaults, every light level would need retuning.
+(Logged in DECISIONS.md.)
+
+### 1.8 Tests
+
+`tests/core/Facing.test.ts` pins down the compass: yaw 0 walks north (-Z), 90° east (+X), right is a quarter turn
+clockwise from forward, the look vector is always 1 long, and `wrapAngle` behaves like MonoGame's
+`MathHelper.WrapAngle`. A sign error here would mirror the world, and from W6 on the map would disagree with the
+3D view. These tests are cheap insurance. They run in Node, without a browser: that's why `src/core` must
+never touch the DOM or WebGL, the same rule as `MapWalk.Core` having no `GraphicsDevice`.
+
+### 1.9 Try this
+
+- Press **C** inside the room, then walk out through a wall (no collision yet) and look back. Then press C again.
+- In `FirstRoom.ts`, swap the two `indices.push` lines in `quad()`. What do you see, and why is it the same
+  thing the C# sample's **C** key shows?
+- Comment out `ColorManagement.enabled = false` and `outputColorSpace`. Which colours change most, and why are
+  the dark bottoms of the walls affected more than the bright tops?
+- Hold W and Alt+Tab to another window. Come back. Now remove the `blur` listener from `Keyboard.ts` and try again.
+- In the browser's developer tools (F12), open the Network tab and reload. How big is the page? Then run
+  `npm run build` and look at `dist/`.
+
+### 1.10 Episode notes
+
+**Title idea:** "Hello, browser: MapWalk's first room on the web."
+
+**Before:** a MonoGame game that needs the .NET SDK and a download. **After:** the same first room, the same
+colours and the same controls, in a browser tab, from a folder of static files (about 130 KB of JavaScript,
+gzipped, nearly all of it three.js).
+
+**The lesson:** a browser is a game platform with its own rules. You write the game loop yourself
+(`requestAnimationFrame`). Input arrives as events, not as state. The page may not move the mouse, so mouse
+look needs Pointer Lock, and a click to start. Esc belongs to the browser. three.js is *retained* (a scene) where
+MonoGame is *immediate* (draw calls), but the vertex and index buffers underneath are the same. Its defaults
+also differ from MonoGame's (winding, colour management): find each one and decide on purpose.
+
+**Show running order (suggestion):**
+1. The C# World 2 sample next to the browser tab: "spot the difference".
+2. `npm install`, `npm run dev`, edit a colour in `FirstRoom.ts`, watch it reload while still playing.
+3. The loop: `GameLoop.ts` next to MonoGame's `Update`/`Draw`.
+4. Click to play, Esc, and why (Pointer Lock and user gestures).
+5. Winding: press C, then show the one reversed line in `quad()`.
+6. Colour management on and off, side by side.
+7. `npm run build`: the whole game is a folder of files. Next episode: making seed 42 the same dungeon on both sides.

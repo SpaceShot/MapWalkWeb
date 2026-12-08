@@ -1,0 +1,8 @@
+# MapWalkWeb decisions log
+
+Append-only: one dated line per decision, step finished or fix. Newest at the bottom.
+Not needed at the start of a session; `docs/PLAN.md` has the current state.
+
+- 2026-12-07: Researched web options (`PORT-OPTIONS.md`): three.js, Babylon.js, KNI (MonoGame fork on Blazor WASM); official MonoGame web support has no release date yet. Chris chose **TypeScript + three.js**. The C# game stays the **reference**; features are ported as it matures. Separate repo (`MapWalkWeb`, beside `MapWalk`). Hosting parked. The port is a **TheDevTalkShow series on web game development**, keeping the C# repo's model (teachable steps, HOW-IT-WORKS as a deliverable, Chris looks after each step).
+- 2026-12-07: Rendering matches MonoGame, not three.js defaults: `ColorManagement.enabled = false` and `outputColorSpace = LinearSRGBColorSpace`, so colour numbers go to the screen unchanged, as with `BasicEffect`. (three.js by default treats colours as sRGB, lights in linear space and converts on output, which would make every colour and light level differ from the C# game.)
+- 2026-12-07: W0 done (mirrors C# `ce41ca2`, samples World 1+2). Vite + strict TypeScript + three.js + Vitest + ESLint (type-aware, `--max-warnings 0`), `npm run check` gate. Own `requestAnimationFrame` loop with the 0.05 s cap; keyboard state from `keydown`/`keyup` by `event.code`, cleared on blur; Pointer Lock with `unadjustedMovement`, Esc = pause (browser rule), refusals shown on the overlay. Winding reversed vs MonoGame (three: CCW front). `antialias: false` like MapWalk; pixel ratio capped at 2. Chris confirmed it plays in a browser tab. `dist/` must be served over http: `file://` blocks module scripts (not a TypeScript issue).

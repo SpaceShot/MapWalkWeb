@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MapWalk</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- three.js draws into this canvas: our "window" and back buffer. -->
+    <canvas id="game"></canvas>
+
+    <!-- Plain HTML on top of the canvas: the browser gives us text and layout for free. -->
+    <div id="overlay">
+      <h1>MapWalk</h1>
+      <p class="click">Click to play</p>
+      <p>Mouse look &middot; W A S D walk &middot; Shift run &middot; arrows turn</p>
+      <p>I invert mouse Y &middot; F wireframe &middot; C culling &middot; Z depth test &middot; R restart</p>
+      <p class="small">Esc gives the mouse back</p>
+      <p id="lock-problem" class="problem"></p>
+    </div>
+    <div id="status"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
