@@ -16,5 +16,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node", // tests run without a browser: only src/core and plain maths may be tested here
+    // Some tests walk hundreds of dungeons on purpose (4-5 s each); the default 5 s limit made them fail on a busy machine.
+    testTimeout: 30_000,
   },
 });

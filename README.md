@@ -1,8 +1,10 @@
 # MapWalkWeb
 
-[MapWalk](../MapWalk), the MonoGame dungeon prototype, ported to the browser with **TypeScript** and
+MapWalk, a MonoGame dungeon prototype (C#, a separate repo), ported to the browser with **TypeScript** and
 **[three.js](https://threejs.org/)**, one step at a time, as a TheDevTalkShow series on web game development.
 The C# game is the reference: this port follows it as it grows.
+
+**Play it:** https://spaceshot.github.io/MapWalkWeb/ (published from `main` by GitHub Actions on every push).
 
 How the code works, step by step: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 The plan and the current step: [docs/PLAN.md](docs/PLAN.md).

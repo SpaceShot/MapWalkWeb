@@ -1,6 +1,27 @@
+# Dependencies and build output (npm install / npm run build make them again)
 node_modules/
 dist/
 coverage/
-*.local
+.vite/
+
+# The C# fixture tools' build output, and copies of C# commits taken with git archive
 tools/**/bin/
 tools/**/obj/
+tools/.csharp/
+
+# Local settings and secrets
+*.local
+.env
+.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
