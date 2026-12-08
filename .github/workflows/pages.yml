@@ -1,10 +1,11 @@
-# Builds the game and publishes dist/ to GitHub Pages on every push to main.
+# Builds the game and publishes dist/ to GitHub Pages on every push to the `pages` branch.
+# `pages` is whatever should be online: point it at main or at a branch to show (git push --force-with-lease origin <branch>:pages).
 # The same gate as local work: typecheck, lint and tests must pass before anything is published.
 name: Publish to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [pages]
   workflow_dispatch: # a "Run workflow" button on the Actions tab
 
 permissions:

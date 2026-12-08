@@ -4,7 +4,7 @@ MapWalk, a MonoGame dungeon prototype (C#, a separate repo), ported to the brows
 **[three.js](https://threejs.org/)**, one step at a time, as a TheDevTalkShow series on web game development.
 The C# game is the reference: this port follows it as it grows.
 
-**Play it:** https://spaceshot.github.io/MapWalkWeb/ (published from `main` by GitHub Actions on every push).
+**Play it:** https://spaceshot.github.io/MapWalkWeb/ (GitHub Actions publishes whatever the `pages` branch holds, on every push to it; `pages` may point at `main` or at a branch being shown).
 
 How the code works, step by step: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 The plan and the current step: [docs/PLAN.md](docs/PLAN.md).

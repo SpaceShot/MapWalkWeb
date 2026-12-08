@@ -32,8 +32,9 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
 - [x] **W7. Minimap and full map.** Done 2026-12-08 overnight. Torn scrap with `destination-in`, corners, Tab / Shift+Tab, M.
 - [x] **W8. A proper browser game.** Done 2026-12-08 overnight. URL options (seed, spawnat, map, overhead, opendoors), settings saved in
   `localStorage`, HiDPI, pause when the tab is hidden, download the map PNG.
-- Hosting: GitHub Pages, https://spaceshot.github.io/MapWalkWeb/ (2026-12-08), published from `main` by
-  `.github/workflows/pages.yml` after `npm run check` passes.
+- Hosting: GitHub Pages, https://spaceshot.github.io/MapWalkWeb/ (2026-12-08), published from the `pages`
+  branch by `.github/workflows/pages.yml` after `npm run check` passes. To put a branch online:
+  `git push --force-with-lease origin <branch>:pages`.
 
 ## Status
 
