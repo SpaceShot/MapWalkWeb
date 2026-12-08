@@ -21,7 +21,8 @@ const Diffuse = new Color(0.75, 0.62, 0.45); // warm, torch-like
  */
 export class DungeonRenderer {
   readonly scene = new Scene();
-  private readonly uniforms = createBasicEffectUniforms();
+  /** The light and fog settings, shared with every material that should stand in the same light (walls, characters). */
+  readonly lighting = createBasicEffectUniforms();
   private readonly materials: { wall: ShaderMaterial; floor: ShaderMaterial; ceiling: ShaderMaterial; door: ShaderMaterial };
   private readonly doorPanel: BufferGeometry;
   private dungeonObjects: Mesh[] = [];
@@ -29,12 +30,12 @@ export class DungeonRenderer {
 
   constructor() {
     const textures = createDungeonTextures();
-    const m = (t: typeof textures.wall): ShaderMaterial => createBasicEffectMaterial(t, this.uniforms);
+    const m = (t: typeof textures.wall): ShaderMaterial => createBasicEffectMaterial(t, this.lighting);
     this.materials = { wall: m(textures.wall), floor: m(textures.floor), ceiling: m(textures.ceiling), door: m(textures.door) };
     this.doorPanel = buildDoorPanel();
     // One light, from above and slightly to the side, so walls facing different ways get different brightness.
-    this.uniforms.lightDirection.value.set(-0.5, -0.8, -0.35).normalize();
-    this.uniforms.fogColor.value.copy(FogColor);
+    this.lighting.lightDirection.value.set(-0.5, -0.8, -0.35).normalize();
+    this.lighting.fogColor.value.copy(FogColor);
   }
 
   /** Rebuilds the geometry for a new dungeon. C#: `Load(grid, doors)`. */
@@ -75,10 +76,10 @@ export class DungeonRenderer {
    * @param brightness torch flicker, about 1.0: scales the lights and how far you can see
    */
   update(fogStart: number, fogEnd: number, openness: (cell: GridPoint) => number, brightness = 1): void {
-    this.uniforms.ambient.value.copy(Ambient).multiplyScalar(brightness);
-    this.uniforms.lightColor.value.copy(Diffuse).multiplyScalar(brightness);
-    this.uniforms.fogStart.value = fogStart;
-    this.uniforms.fogEnd.value = fogEnd * brightness; // a brighter flare reaches a little further
+    this.lighting.ambient.value.copy(Ambient).multiplyScalar(brightness);
+    this.lighting.lightColor.value.copy(Diffuse).multiplyScalar(brightness);
+    this.lighting.fogStart.value = fogStart;
+    this.lighting.fogEnd.value = fogEnd * brightness; // a brighter flare reaches a little further
     for (const { layout, mesh } of this.doors) {
       const pose = layout.pose(openness(layout.cell));
       mesh.rotation.y = pose.rotationY;

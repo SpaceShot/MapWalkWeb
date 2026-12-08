@@ -11,6 +11,7 @@ export interface SpawnPoint { readonly x: number; readonly z: number; readonly f
  *   --overhead  --map  --opendoors           &overhead  &map  &opendoors
  *   --shot file.png                          &shot   (one settled frame, for golden.html)
  *   (settings screen only)                   &invert=0, &invert=1  (mouse Y for this visit)
+ *   --npcs 3                                 &npcs=3  (wandering characters; default 5, 0 for none)
  * ```
  * Pure: it takes the query string, so the tests can call it without a browser.
  */
@@ -26,6 +27,8 @@ export interface StartOptions {
    * `&invert` alone means inverted. A shared link, or a quick test, can pick the look direction without the settings.
    */
   readonly invertMouseY: boolean | undefined;
+  /** How many wandering characters (prototype, C# branch proto/models): default 5, 0 for none, at most 50. */
+  readonly npcs: number;
 }
 
 export function parseStartOptions(query: string): StartOptions {
@@ -48,6 +51,7 @@ export function parseStartOptions(query: string): StartOptions {
     showMap: params.has("map"),
     openDoors: params.has("opendoors"),
     shot: params.has("shot"),
+    npcs: npcCount(params.get("npcs")),
     invertMouseY: onOff(params.get("invert")),
   };
 }
@@ -59,4 +63,10 @@ function onOff(text: string | null): boolean | undefined {
   if (["", "1", "true", "on", "yes"].includes(value)) return true;
   if (["0", "false", "off", "no"].includes(value)) return false;
   return undefined;
+}
+
+/** C#: `--npcs n` (default 5). A missing or unreadable number means the default; more than 50 is capped. */
+function npcCount(text: string | null): number {
+  if (text === null || !/^\d+$/.test(text.trim())) return 5;
+  return Math.min(Number(text), 50);
 }

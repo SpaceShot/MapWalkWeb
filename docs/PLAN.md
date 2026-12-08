@@ -4,6 +4,10 @@
 features.** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
 teaching writeup: `HOW-IT-WORKS.md` (one section per step); why three.js: `PORT-OPTIONS.md`.
 
+**Branch `proto/models`** (waiting for Chris to look): mirrors the C# prototype branch of the same name
+(`9526c42`), Kenney characters with skinned animation wandering the dungeon. Not on `main`, like the C# one.
+`HOW-IT-WORKS.md` section 10.
+
 ## The series
 
 Each step is one episode of TheDevTalkShow's web game development series and ports one idea from the C# game.
@@ -20,8 +24,9 @@ To show a branch: `git push --force-with-lease origin <branch>:pages`.
 
 - `npm run dev` (http://localhost:5173); `npm run preview` serves `dist/` (http only: `file://` blocks modules).
 - C# numbers: `src/MapWalk.Core/World/Tuning.cs` (feel) and `WorldUnits.cs` (sizes) in the C# repo.
-- When the C# game changes: `npm run fixtures` (needs the .NET SDK), then `npm run check`.
-- After a rendering change: `/golden.html` on the dev server compares the six C# golden images.
+- When the C# game changes: `npm run fixtures` (C# checkout must be on `main`), then `npm run check`.
+  `npm run fixtures:models` uses `git archive` and works from any checkout.
+- After a rendering change: `npm run golden:images` once, then `/golden.html` on the dev server.
 - Mouse look and keys need the game in its own browser tab (frames refuse pointer lock).
 
 ## Ideas for later

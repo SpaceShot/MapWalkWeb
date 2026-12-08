@@ -18,6 +18,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 7. Step W6: The pencil map
 8. Step W7: Minimap and full map
 9. Step W8: A proper browser game
+10. Prototype (branch `proto/models`): animated characters
 
 ---
 
@@ -915,3 +916,153 @@ turns "looks the same to me" into a number.
 2. Change a setting, close the tab, come back: still set. Show it in the dev tools' Application tab.
 3. Switch tabs mid-walk: the game waits.
 4. `golden.html`, then break something on purpose (the fog colour) and watch the numbers.
+
+---
+
+## 10. Prototype (branch `proto/models`): animated characters
+
+**Goal:** what the C# prototype branch does, in the browser: Kenney's knight and zombie, loaded from `.glb` files,
+skinned and animated, wandering from room to room and opening doors. It's a prototype on a branch in both repos;
+it may be thrown away. The C# guide for it is `MapWalk/docs/PROTO-MODELS.md` (on that branch).
+
+### 10.1 How it fits together
+
+```
+ .glb file ──fetch──> ArrayBuffer ──loadGlb (ours)──> ModelData: typed arrays, parts, images,
+                                                     Skeleton (nodes, joints, inverse binds), clips
+                                                          │
+ per character:  Wanderer (where, facing, walking?) ──> Animator (clip, time, crossfade) ──> pose
+                                                                                             │
+ GPU:  CharacterModel (BufferGeometry + textures)  +  SkinnedEffectMaterial  <── Skeleton.computeSkin(pose)
+                                                                                 one matrix per joint
+```
+
+Everything above the line `GPU` is in `src/core` (no three.js, no DOM), so Node tests can hold it against the C#
+game's own numbers.
+
+### 10.2 Reading a .glb without a library
+
+C# uses SharpGLTF. The obvious web choice is three.js's `GLTFLoader`, but it hands back three.js objects (a
+`SkinnedMesh`, `AnimationClip`s in three's format), not the C# game's data, and it needs a browser. So
+`src/core/models/GltfLoader.ts` reads the file itself, about 250 lines:
+
+```
+  bytes 0-11   "glTF", version 2, total length
+  chunk 0      length, "JSON", then text: { "nodes": [...], "meshes": [...], "accessors": [...], ... }
+  chunk 1      length, "BIN\0", then raw bytes: vertex positions, keyframes...
+```
+
+An **accessor** says how to read some of those bytes: "970 items of type VEC3, floats, from byte 0 of buffer view 0".
+In C# you'd use `BinaryReader`; in JavaScript it's a `DataView` (`getFloat32(offset, true)`, `true` = little-endian).
+
+The loader then does what the C# one does, step for step: nodes in breadth-first order (parents before children),
+**all** skins merged into one joint list (Kenney gives the head its own skin: take only the first skin and the
+head vanishes, the C# prototype's own lesson), meshes into one set of arrays, and the clips into keyframe tracks.
+
+One difference in shape: C# keeps an array of `ModelVertex` structs. Here each field is its own typed array
+(`positions`, `normals`, `uvs`, `joints`, `weights`), because that is exactly what WebGL wants: one buffer per
+attribute. In MonoGame terms, it's a VertexBuffer per field instead of one interleaved buffer.
+
+### 10.3 Skinning in one picture
+
+```
+            bind pose (T-pose, how the mesh was modelled)          a frame of "walk"
+                       O                                                O
+                   ----+----                                           /|\
+                       |                                              / | \
+                      / \                                              / \
+                                                                      /   |
+    skin matrix (per joint) = inverseBind (model -> joint, as bound) * world (joint -> model, now)
+    vertex = sum of (skin matrix of each of its 4 joints * weight)          weights add up to 1
+```
+
+`Skeleton.computeSkin` makes the matrices on the CPU (7 joints: nothing), and the vertex shader does the per-vertex
+blend on the GPU. That's MonoGame's split too: `SetBoneTransforms` + `SkinnedEffect`.
+
+**Matrices without tears.** MonoGame multiplies a row vector from the left (`v * M`); WebGL a column vector from the
+right (`M * v`). Those two matrices are each other's transpose, and WebGL reads a matrix's 16 numbers column by
+column. So the 16 numbers MonoGame stores row by row, read by WebGL, *are* the transpose: the C# maths works
+unchanged and the result goes straight to the shader. `src/core/models/XnaMath.ts` copies MonoGame's formulas
+(`CreateFromQuaternion`, `Quaternion.Slerp`) so the numbers match.
+
+### 10.4 The Animator and the crossfade
+
+`Animator` is a line-by-line port: a clock per character, looped with `%`, and for 0.25 s after `play(newClip)` two
+poses are sampled and blended (lerp for positions, slerp for rotations). three.js has the same idea built in
+(`AnimationMixer`, `action.crossFadeTo`); porting ours keeps the C# numbers, which the tests check: after idle 0.3 s,
+mid-crossfade, and 40 frames into the walk, every skin matrix matches the C# Animator's to 4 decimals.
+
+### 10.5 SkinnedEffect as a ShaderMaterial
+
+`src/world/SkinnedEffectMaterial.ts` is `BasicEffectMaterial` plus four lines in the vertex shader:
+
+```glsl
+mat4 skin = bones[int(joints.x)] * weights.x + bones[int(joints.y)] * weights.y
+          + bones[int(joints.z)] * weights.z + bones[int(joints.w)] * weights.w;
+vec4 viewPosition = modelViewMatrix * (skin * vec4(position, 1.0));
+```
+
+Its light and fog uniforms are **the dungeon's own objects** (`DungeonRenderer.lighting`): JavaScript objects are
+shared by reference, so when the torch flickers, the walls and the knight change together, with no extra code.
+In MonoGame the C# version copies the same numbers into a second effect each frame.
+
+Each character gets its own materials (its own `bones` array). three.js notices the shader source is the same and
+compiles it once.
+
+The texture is Kenney's palette of flat colour swatches: `NearestFilter`, no mipmaps (MonoGame's `PointClamp`),
+decoded with `createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" })`: numbers in,
+numbers out, as everywhere in this port.
+
+**Placing a character:** C# builds a World matrix (`feet up * scale * turn * move`). three.js objects have
+`position`, `rotation` and `scale`, applied as scale, then turn, then move. The "feet up" offset only moves along Y,
+which neither the scale's direction nor a turn about Y changes, so it folds into `position.y` (times the scale).
+
+### 10.6 Wanderers: the same walk, to the last bit
+
+`Wanderer` (core) picks a random cell in a random room, finds a path with a breadth-first search (`GridPath`),
+walks cell centre to cell centre at 0.75 cells/s, opens closed ordinary doors and waits 0.45 s for them to swing,
+then idles 1.5-5 s. The C# version does its sums in `float`; with `Math.fround` after each step, the TypeScript one
+lands on exactly the same numbers. The fixture records 20 wanderers for two minutes each, every half second: all
+2,400 positions match **bit for bit**, and so do the doors they opened.
+
+The crowd (`Crowd.ts`) is seeded from the dungeon: the first character two steps in front of the player in room 1
+(so there's someone to see at the start), the rest in other rooms, knight and zombie in turn.
+
+### 10.7 Web specifics
+
+- **Files arrive later.** MonoGame loads the models before the first frame. Here they are fetched; until they arrive
+  the dungeon is already playable, and the crowd appears when they're in. `&shot` waits for them.
+- **`public/`**: Vite serves this folder as it is and copies it into `dist/`, which is where files the code fetches
+  by URL (models, their textures) go.
+- **Tests import a .glb** with `?inline` (Vite turns it into a base64 `data:` URL): binary files in Node tests
+  without needing Node's `fs` types.
+- **`models.html`** is the C# `--modelinfo` report, plus each model turning in the torchlight with a list of its 32 clips.
+
+### 10.8 Found while porting: which faces does the C# game draw?
+
+MonoGame keeps faces that look **clockwise** on screen (`CullCounterClockwise`); glTF's front faces are
+**counter-clockwise**. The C# `CharacterRenderer` uses MonoGame's default culling, so it may be drawing the inside
+(back faces) of each character. This port draws the front faces (three.js's default, and glTF's rule). Worth a
+close look in the C# game: does the knight's visor show from the front?
+
+### 10.9 Episode notes
+
+**Title idea:** "Bones in the browser: skinned characters from a .glb file."
+
+**Before:** an empty dungeon. **After:** a knight and a zombie wander the halls, open doors, and fade from idle to
+walk, with the same steps as the C# game.
+
+**The lesson:** a model file is just bytes with a JSON table of contents; skinning is "inverse bind times world,
+weighted"; and writing the small pieces yourself (reader, animator, shader) means tests can prove them, frame by
+frame, against the original.
+
+**"In MonoGame you'd..."**
+- ...load with SharpGLTF: here, a `DataView` and 250 lines.
+- ...`SetBoneTransforms` on a `SkinnedEffect`: here, a `Float32Array` uniform and four lines of GLSL.
+- ...declare a `SkinnedVertex` with a `VertexDeclaration`: here, two `BufferAttribute`s named `joints` and `weights`.
+
+**Show running order (suggestion):**
+1. `models.html`: the report, then the T-pose surprise (the rest size is 0.77 wide: arms out) and the clip list.
+2. Pick `walk`, then `die`, `emote-yes`: the same 7 bones do everything.
+3. Break it on purpose: take only the first skin in the loader. The head disappears (the C# prototype's bug).
+4. Play: the knight in room 1, then follow one through a door. Mention the culling question (10.8).

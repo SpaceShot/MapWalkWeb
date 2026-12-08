@@ -4,11 +4,11 @@ import { loadSettings, saveSettings } from "../../src/ui/SavedSettings";
 
 describe("start options from the URL (C#: the command line)", () => {
   it("nothing given: a random seed, the normal start", () => {
-    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, shot: false, invertMouseY: undefined });
+    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, shot: false, npcs: 5, invertMouseY: undefined });
   });
   it("the golden-image views' flags", () => {
     const o = parseStartOptions("?seed=42&spawnat=38.5,8.5,270&opendoors&overhead&map&shot");
-    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, shot: true, invertMouseY: undefined });
+    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, shot: true, npcs: 5, invertMouseY: undefined });
   });
   it("facing is optional", () => {
     expect(parseStartOptions("?spawnat=3,4").spawnAt).toEqual({ x: 3, z: 4, facingDegrees: 0 });
@@ -61,5 +61,11 @@ describe("settings saved in localStorage", () => {
     storage.setItem("mapwalk.settings.v1", JSON.stringify({ invertMouseY: "no", minimapCorner: "Middle", mouseSensitivity: -1 }));
     const { controls, hud } = loadSettings(storage);
     expect([controls.invertMouseY, hud.minimapCorner, controls.mouseSensitivity]).toEqual([true, "BottomRight", 0.0025]);
+  });
+});
+
+describe("npcs (C#: --npcs n, branch proto/models)", () => {
+  it("defaults to 5, reads a count, 0 means none, more than 50 is capped, junk means the default", () => {
+    expect(["", "?npcs=3", "?npcs=0", "?npcs=500", "?npcs=-2", "?npcs=lots"].map((q) => parseStartOptions(q).npcs)).toEqual([5, 3, 0, 50, 5, 5]);
   });
 });
