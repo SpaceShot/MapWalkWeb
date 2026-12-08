@@ -2,11 +2,12 @@ import { ColorManagement, LinearSRGBColorSpace, PerspectiveCamera, WebGLRenderer
 import { DoorSet } from "../core/dungeon/DoorSet";
 import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
 import type { DungeonGrid } from "../core/dungeon/DungeonGrid";
-import { lookDirection } from "../core/Facing";
+import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
+import { TorchLight } from "../core/world/TorchLight";
 import { DoorAnimator } from "../core/world/DoorAnimator";
 import { Player } from "../core/world/Player";
 import { Tuning } from "../core/world/Tuning";
-import { WorldUnits } from "../core/world/WorldUnits";
+
 import type { ControlSettings } from "../ui/ControlSettings";
 import { DungeonRenderer, FogColor } from "../world/DungeonRenderer";
 import type { Game } from "./GameLoop";
@@ -31,6 +32,8 @@ export class DungeonGame implements Game {
   private readonly camera: PerspectiveCamera;
   private readonly dungeonRenderer = new DungeonRenderer();
   private readonly controller: PlayerController;
+  private readonly view = new FirstPersonCamera(); // C#: _camera (here "camera" is three's PerspectiveCamera)
+  private readonly torch = new TorchLight();
 
   // Game state.
   private dungeon!: DungeonGrid;
@@ -42,7 +45,7 @@ export class DungeonGame implements Game {
     private readonly canvas: HTMLCanvasElement,
     private readonly keyboard: Keyboard,
     mouse: PointerLook,
-    settings: ControlSettings,
+    private readonly settings: ControlSettings,
     private readonly status: HTMLElement,
     seed: number,
   ) {
@@ -69,19 +72,23 @@ export class DungeonGame implements Game {
 
   update(seconds: number): void {
     if (this.keyboard.pressed("KeyR")) this.newDungeon(newSeed());
+    if (this.keyboard.pressed("F2")) this.view.overhead = !this.view.overhead; // debug aid: look down on the player
     const result = this.controller.update(this.player, seconds);
     if (result === "FoundSecretDoor") this.status.textContent = "A secret door!";
     this.keyboard.endFrame();
 
     this.doorAnimator.update(seconds);
-    this.dungeonRenderer.update(Tuning.fogStart, Tuning.fogEnd, (cell) => this.doorAnimator.eased(cell));
+    this.torch.update(seconds);
+    this.view.update(this.player, seconds, this.settings.headBob);
+    // From above, push the fog far away so the whole neighbourhood shows.
+    const [fogStart, fogEnd] = this.view.overhead ? [60, 120] : [Tuning.fogStart, Tuning.fogEnd];
+    this.dungeonRenderer.update(fogStart, fogEnd, (cell) => this.doorAnimator.eased(cell), this.torch.brightness);
   }
 
   draw(): void {
-    const { position, yaw, pitch } = this.player;
-    const look = lookDirection(yaw, pitch);
-    this.camera.position.set(position.x, WorldUnits.eyeHeight, position.z);
-    this.camera.lookAt(position.x + look.x, WorldUnits.eyeHeight + look.y, position.z + look.z);
+    const { eye, target } = this.view;
+    this.camera.position.set(eye.x, eye.y, eye.z);
+    this.camera.lookAt(target.x, target.y, target.z);
     this.renderer.render(this.dungeonRenderer.scene, this.camera);
   }
 

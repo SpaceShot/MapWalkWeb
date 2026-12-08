@@ -14,6 +14,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 3. Step W2: The generator
 4. Step W3: Grid to walls
 5. Step W4: Walking for real
+6. Step W5: Feel
 
 ---
 
@@ -626,3 +627,51 @@ exists, so it runs in Node under Vitest, walking through 1,400 doors in about a 
 2. Open a door; open the secret one (find the `S` on `grid.html` first).
 3. The door test: what it does, and that it's the C# test, ported.
 4. `Player | string` vs `out string?`.
+
+---
+
+## 6. Step W5: Feel
+
+**Goal:** the C# game's polish: the torch flickers (light and fog breathe a little), the view bobs gently as you
+walk (off with `ControlSettings.headBob = false`), and F2 lifts the camera above the player, a debug aid.
+
+### 6.1 Torch flicker (`src/core/world/TorchLight.ts`)
+
+A brightness around 1.0: three sine waves at unrelated speeds plus a random wobble pulled back toward zero. The
+renderer multiplies the ambient and directional light colours by it, and the fog end too, so the darkness creeps
+in and out. It only changes two uniforms per frame (see 4.3): no geometry is touched.
+
+The C# torch uses an unseeded `new Random()`; flicker doesn't need to match between the games, so this one takes
+any `() => number`, defaulting to `Math.random`.
+
+### 6.2 Head bob and the overhead camera (`src/core/world/FirstPersonCamera.ts`)
+
+The bob follows **distance walked, not time**: two dips per stride (`sin(2 * phase)`) and one sway
+(`sin(phase)`), eased in and out over about a quarter of a second, so it stops when you walk into a wall.
+
+**In MonoGame you'd...** build `View` with `Matrix.CreateLookAt(eye, target, up)`. The C# camera class does
+that; the port's camera returns `eye` and `target`, and `DungeonGame.draw` calls three's
+`camera.position.set(eye)` and `camera.lookAt(target)`, which builds the same matrix. That keeps the camera maths
+in `src/core` (tested in Node) and three.js out of it.
+
+F2 is a game key, so `preventDefault` stops the browser from doing anything with it. (Most browsers don't use F2,
+but F1, F3, F5, F11 and F12 are all taken.)
+
+### 6.3 Tests
+
+`tests/core/world/CameraAndTorch.test.ts`: the C# `CheckHeadBob` (within its height while walking, settles when
+still, nothing when turned off), `CheckTorch` (flickers, never far from 1.0), and the overhead camera's position.
+
+### 6.4 Episode notes
+
+**Title idea:** "Feel: torchlight and footsteps."
+
+**Before:** a correct but dead dungeon. **After:** it breathes. Two small classes, no new rendering.
+
+**The lesson:** "feel" is mostly tiny numbers applied every frame. Keep them in `Tuning.ts` and in testable
+classes; test the rules ("stops when you stop"), and leave "does it feel right" to playtesting.
+
+**Show running order (suggestion):**
+1. Side by side: `torchFlicker: 0` vs `0.06`. Then head bob off and on.
+2. Why distance, not time: walk into a wall, the bob stops.
+3. F2: the overhead view, and why its fog is pushed back to 60-120.

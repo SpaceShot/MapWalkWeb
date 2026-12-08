@@ -26,7 +26,7 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
   `DataTexture`s with mipmaps, `BasicEffect`-style light and fog.
 - [x] **W4. Walking for real.** Done 2026-12-08 overnight, waiting for Chris to look. `Player` with collision, `DoorSet`, `DoorLayout`, `DoorAnimator`, doors and
   secret doors (Space), `ControlSettings`.
-- [ ] **W5. Feel.** Torch flicker, head bob, overhead debug camera.
+- [x] **W5. Feel.** Done 2026-12-08 overnight, waiting for Chris to look. Torch flicker, head bob, overhead debug camera.
 - [ ] **W6. The pencil map.** Paper, pen, stroke font, symbols on Canvas 2D, drawn once per dungeon. Compared with
   the C# `--savemap` PNG for seed 42: the style must not change.
 - [ ] **W7. Minimap and full map.** Torn scrap with `destination-in`, corners, Tab / Shift+Tab, M.

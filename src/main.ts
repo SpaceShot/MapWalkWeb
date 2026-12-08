@@ -20,7 +20,7 @@ const overlay = element("overlay", HTMLElement);
 const status = element("status", HTMLElement);
 const lockProblem = element("lock-problem", HTMLElement);
 
-const gameKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"];
+const gameKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "F2"];
 const keyboard = new Keyboard(gameKeys);
 const mouse = new PointerLook(canvas);
 const settings = new ControlSettings();
