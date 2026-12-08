@@ -1,0 +1,45 @@
+Seed 42: 64 x 48 cells.
+World X = grid x, world Z = grid y. Cell (x, y) spans X x..x+1, Z y..y+1; its centre is (x+0.5, y+0.5).
+Facing is a compass bearing: 0 = north (-Z), 90 = east (+X), 180 = south, 270 = west.
+
+Rooms:
+   1  cells x 46..52, y 1..4   centre X 49.5 Z 3
+   2  cells x 8..16, y 2..6   centre X 12.5 Z 4.5
+   3  cells x 37..40, y 5..11   centre X 39 Z 8.5
+   4  cells x 56..61, y 6..9   centre X 59 Z 8
+   5  cells x 14..18, y 11..17   centre X 16.5 Z 14.5
+   6  cells x 56..59, y 13..20   centre X 58 Z 17
+   7  cells x 26..29, y 21..27   centre X 28 Z 24.5
+   8  cells x 7..14, y 22..25   centre X 11 Z 24
+   9  cells x 42..46, y 22..26   centre X 44.5 Z 24.5
+  10  cells x 18..22, y 25..28   centre X 20.5 Z 27
+  11  cells x 6..11, y 30..33   centre X 9 Z 32
+  12  cells x 29..37, y 34..37   centre X 33.5 Z 36
+
+Doors (spawn = stand back from it, facing it):
+  door        cell (53, 3)   spawn: --spawnat 52.5 3.5 90
+  door        cell (49, 5)   spawn: --spawnat 49.5 4.5 180
+  door        cell (59, 5)   spawn: --spawnat 59.5 4.5 180
+  door        cell (12, 7)   spawn: --spawnat 12.5 6.5 180
+  door        cell (16, 7)   spawn: --spawnat 16.5 6.5 180
+  secret door cell (36, 8)   spawn: --spawnat 38.5 8.5 270
+  door        cell (41, 8)   spawn: --spawnat 40.5 8.5 90
+  door        cell (55, 8)   spawn: --spawnat 54.5 8.5 90
+  door        cell (16, 10)   spawn: --spawnat 16.5 9.5 180
+  door        cell (58, 10)   spawn: --spawnat 58.5 9.5 180
+  door        cell (39, 12)   spawn: --spawnat 39.5 11.5 180
+  door        cell (58, 12)   spawn: --spawnat 58.5 11.5 180
+  door        cell (16, 18)   spawn: --spawnat 16.5 17.5 180
+  door        cell (15, 24)   spawn: --spawnat 14.5 24.5 90
+  door        cell (25, 24)   spawn: --spawnat 24.5 24.5 90
+  door        cell (30, 24)   spawn: --spawnat 29.5 24.5 90
+  door        cell (41, 24)   spawn: --spawnat 40.5 24.5 90
+  door        cell (11, 26)   spawn: --spawnat 11.5 25.5 180
+  door        cell (28, 28)   spawn: --spawnat 28.5 27.5 180
+  door        cell (11, 29)   spawn: --spawnat 11.5 28.5 180
+
+Features:
+  StairsUp    cell (49, 3)   centre X 49.5 Z 3.5
+  Pit         cell (57, 3)   centre X 57.5 Z 3.5
+  Trap        cell (24, 8)   centre X 24.5 Z 8.5
+  StairsDown  cell (33, 36)   centre X 33.5 Z 36.5

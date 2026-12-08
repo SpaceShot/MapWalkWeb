@@ -1,0 +1,113 @@
+using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MapWalk.Dungeon;
+using MapWalk.World;
+using Microsoft.Xna.Framework;
+
+// Writes JSON and text fixtures for MapWalkWeb's conformance tests, from the C# reference code.
+// Usage: dotnet run --project tools/FixtureExporter -- <output folder>
+// Every number is written with "R" (round-trip) formatting, so JavaScript reads back the exact double.
+
+string outDir = args.Length > 0 ? args[0] : Path.Combine("tests", "fixtures");
+Directory.CreateDirectory(outDir);
+var json = new JsonSerializerOptions { WriteIndented = false };
+
+// ---- W1: System.Random -------------------------------------------------------------------------
+int[] seeds = [0, 1, 7, 42, 1000, -7, 123456789, int.MaxValue, int.MinValue];
+var randomCases = new List<object>();
+foreach (int seed in seeds)
+{
+    var r = new Random(seed);
+    // One mixed sequence, in this order, so a port must keep the draws in step, not just each method.
+    var draws = new List<string>();
+    for (int i = 0; i < 12; i++) draws.Add("next " + r.Next().ToString(CultureInfo.InvariantCulture));
+    for (int i = 0; i < 12; i++) draws.Add("max10 " + r.Next(10).ToString(CultureInfo.InvariantCulture));
+    for (int i = 0; i < 12; i++) draws.Add("range-5,100 " + r.Next(-5, 100).ToString(CultureInfo.InvariantCulture));
+    for (int i = 0; i < 6; i++) draws.Add("huge " + r.Next(int.MinValue, int.MaxValue).ToString(CultureInfo.InvariantCulture));
+    for (int i = 0; i < 12; i++) draws.Add("double " + r.NextDouble().ToString("R", CultureInfo.InvariantCulture));
+    for (int i = 0; i < 12; i++) draws.Add("single " + ((double)r.NextSingle()).ToString("R", CultureInfo.InvariantCulture));
+    for (int i = 0; i < 1000; i++) r.Next();
+    draws.Add("after1000 " + r.Next().ToString(CultureInfo.InvariantCulture));
+    randomCases.Add(new { seed, draws });
+}
+Write("random.json", JsonSerializer.Serialize(randomCases, json));
+
+// ---- W2: the generator ------------------------------------------------------------------------
+var grids = new StringBuilder();
+for (int seed = 1; seed <= 500; seed++)
+{
+    var grid = new DungeonGenerator(seed).Generate();
+    grids.Append(CultureInfo.InvariantCulture, $"seed {seed} rooms {Rooms(grid)}\n");
+    grids.Append(GridText.Draw(grid));
+}
+Write("grids-default-1-500.txt", grids.ToString());
+
+// Random settings, like the CsCheck property tests: (seed, settings) pairs and a hash of each grid.
+var pick = new Random(2026);
+var varied = new List<object>();
+for (int i = 0; i < 300; i++)
+{
+    int seed = pick.Next(1, 1_000_000_000);
+    var s = GeneratorSettings.Default with
+    {
+        Width = pick.Next(40, 101), Height = pick.Next(30, 81), MaxRooms = pick.Next(2, 25),
+        ExtraLoops = pick.Next(0, 7), SecretDoors = pick.Next(0, 7), Traps = pick.Next(0, 4), Pits = pick.Next(0, 4),
+    };
+    var grid = new DungeonGenerator(seed, s).Generate();
+    varied.Add(new
+    {
+        seed, s.Width, s.Height, s.MaxRooms, s.ExtraLoops, s.SecretDoors, s.Traps, s.Pits,
+        rooms = Rooms(grid),
+        sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(GridText.Draw(grid)))),
+    });
+}
+Write("grids-varied.json", JsonSerializer.Serialize(varied, json));
+
+using (var report = new StringWriter(CultureInfo.InvariantCulture))
+{
+    report.NewLine = "\n";
+    DungeonReport.Write(report, new DungeonGenerator(42).Generate());
+    Write("describe-42.txt", report.ToString());
+}
+
+// ---- W3: the procedural textures (private painters, called by reflection in the game's order) ---
+var painters = typeof(MapWalk.World.ProceduralTextures);
+var textureRandom = new Random(1);
+var textures = new Dictionary<string, string>();
+foreach (string name in new[] { "StoneWall", "Flagstones", "Ceiling", "WoodenDoor" })
+{
+    var method = painters.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!;
+    var pixels = (Color[])method.Invoke(null, [textureRandom])!;
+    textures[name] = Convert.ToBase64String(Rgba(pixels));
+}
+Write("textures.json", JsonSerializer.Serialize(textures, json));
+
+// ---- W7: the torn edges of the minimap scrap ---------------------------------------------------
+var hud = typeof(MapWalk.UI.HudTextures);
+var tornEdge = hud.GetMethod("TornEdge", BindingFlags.NonPublic | BindingFlags.Static)!;
+var scrapRandom = new Random(7);
+var edges = new List<float[]>();
+for (int i = 0; i < 4; i++) edges.Add((float[])tornEdge.Invoke(null, [scrapRandom, 200])!);
+Write("torn-edges-200.json", JsonSerializer.Serialize(edges.Select(e => e.Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture))), json));
+
+Console.WriteLine($"Fixtures written to {Path.GetFullPath(outDir)}");
+return 0;
+
+string Rooms(DungeonGrid grid) => string.Join(" ", grid.Rooms.Select(r => $"{r.Number}:{r.X},{r.Y},{r.Width}x{r.Height}"));
+
+static byte[] Rgba(Color[] pixels)
+{
+    var bytes = new byte[pixels.Length * 4];
+    for (int i = 0; i < pixels.Length; i++)
+        (bytes[4 * i], bytes[4 * i + 1], bytes[4 * i + 2], bytes[4 * i + 3]) = (pixels[i].R, pixels[i].G, pixels[i].B, pixels[i].A);
+    return bytes;
+}
+
+void Write(string name, string text)
+{
+    File.WriteAllText(Path.Combine(outDir, name), text.Replace("\r\n", "\n", StringComparison.Ordinal), new UTF8Encoding(false));
+    Console.WriteLine($"  {name}");
+}

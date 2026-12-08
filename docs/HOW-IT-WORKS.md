@@ -10,6 +10,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 ## Contents
 0. The big picture: MonoGame words, web words
 1. Step W0: Hello, browser
+2. Step W1: Same seed, same dungeon (randomness)
 
 ---
 
@@ -301,3 +302,98 @@ also differ from MonoGame's (winding, colour management): find each one and deci
 5. Winding: press C, then show the one reversed line in `quad()`.
 6. Colour management on and off, side by side.
 7. `npm run build`: the whole game is a folder of files. Next episode: making seed 42 the same dungeon on both sides.
+
+---
+
+## 2. Step W1: Same seed, same dungeon (part 1: randomness)
+
+**Goal:** `new Random(42)` in C# and `new DotNetRandom(42)` here give the same numbers, in the same order,
+forever. The dungeon generator (W2) makes every choice with one `Random`, so if the numbers match, the dungeons
+match. This episode has no new picture on screen; it's about *proof*.
+
+### 2.1 Why not `Math.random()`?
+
+JavaScript's `Math.random()` can't be seeded: every page load gives a different sequence, and the algorithm
+differs between browsers (V8, SpiderMonkey and JavaScriptCore each have their own). A seeded random generator
+is a small, self-contained algorithm, so we bring our own: the one .NET uses.
+
+### 2.2 What .NET actually does (`src/core/DotNetRandom.ts`)
+
+`new Random(seed)` in modern .NET uses the original .NET 1.0 algorithm (kept for compatibility, in a class
+called `Net5CompatSeedImpl`): **Knuth's subtractive generator**. It keeps 55 numbers; each draw subtracts one
+from another 21 places further on and stores the result back:
+
+```
+  seedArray:  [ 1 ][ 2 ][ 3 ] ... [ 22 ] ... [ 55 ]
+                ^ inext            ^ inextp        (both step forward and wrap 55 -> 1)
+  draw:       seedArray[inext] = seedArray[inext] - seedArray[inextp]   (+ int.MaxValue if negative)
+```
+
+The C# methods we need are thin layers over one `Sample()` (a double in 0..1):
+
+| C# | Here | How |
+|---|---|---|
+| `Next()` | `next()` | the raw draw |
+| `Next(max)` | `nextMax(max)` | `(int)(Sample() * max)` |
+| `Next(min, max)` | `nextRange(min, max)` | `(int)(Sample() * (max - min)) + min` |
+| `NextDouble()` | `nextDouble()` | `Sample()` |
+| `NextSingle()` | `nextSingle()` | `(float)Sample()`, i.e. `Math.fround(...)` |
+
+JavaScript has no overloads, so the three `Next`s get three names.
+
+### 2.3 Two traps: `int` overflow and `float`
+
+**`int` wraps; JavaScript numbers don't.** Every JavaScript number is a 64-bit double. C#'s `int` maths silently
+wraps around at 2^31 (`unchecked`). The seeding loop overflows for extreme seeds (`int.MaxValue`,
+`int.MinValue`); the first version of the port got those two seeds wrong, and the fixtures caught it. The fix is
+JavaScript's idiom for "make this a 32-bit int": `(a - b) | 0`. Bitwise operators work on 32-bit integers,
+so `| 0` wraps exactly like C#.
+
+**`float` is not `double`.** C#'s `float` (MonoGame's `Vector2`, `MathF`) rounds every result to 32 bits.
+`Math.fround(x)` does that rounding in JavaScript. Where the C# game does float maths that decides *how many
+random numbers get drawn* (the pencil map, W6), the port rounds the same way, or the sequence would drift.
+
+### 2.4 Conformance fixtures: let the C# code write the expected answers
+
+Hand-typed expected values prove nothing. Instead, `tools/FixtureExporter` is a tiny C# console program that
+compiles the C# game's own `MapWalk.Core` source files (straight from `../MapWalk`, read only; its build output
+stays in this repo) and writes the expected answers to `tests/fixtures/`:
+
+```
+  ../MapWalk/src/MapWalk.Core/*.cs ──compile──> tools/FixtureExporter ──run──> tests/fixtures/*.json, *.txt
+                                                                                 │
+  src/core/*.ts ─────────────────────────────── Vitest ──── compare ─────────────┘
+```
+
+`npm run fixtures` re-exports them (needs the .NET SDK). Today it writes:
+
+- `random.json`: for 9 seeds (including 0, negatives and the extremes), a mixed run of every method, in order.
+- `grids-default-1-500.txt`, `grids-varied.json`, `describe-42.txt`: the dungeons (W2).
+- `textures.json`, `torn-edges-200.json`: the procedural textures and the minimap's torn edges (W3, W7).
+
+When the C# game changes its generator, re-run the exporter: a failing test then says exactly which seeds moved.
+
+**In MonoGame you'd...** write an xUnit test with `[InlineData]`. Here the "inline data" comes from the other
+language's real implementation, which is the only way to be sure two implementations agree.
+
+### 2.5 Tests
+
+`tests/core/DotNetRandom.test.ts` replays each fixture line against `DotNetRandom` and compares. Vitest imports the
+JSON file directly (`import cases from "../fixtures/random.json"`), typed and all.
+
+### 2.6 Episode notes
+
+**Title idea:** "Same seed, same dungeon: porting System.Random."
+
+**Before:** no shared randomness. **After:** a 100-line TypeScript class that matches .NET draw for draw, proven
+against numbers exported from real .NET.
+
+**The lesson:** determinism across languages comes down to three things: the same algorithm, the same integer
+behaviour (`| 0` for C#'s wrapping `int`), and the same float rounding (`Math.fround`). And don't trust
+yourself: let the reference implementation write the test data.
+
+**Show running order (suggestion):**
+1. `new Random(42).Next()` in C# Interactive and in the browser console: different numbers with `Math.random`.
+2. Walk through Knuth's 55-number array (the diagram above).
+3. Run the tests with the `| 0` removed: watch exactly two seeds fail. Put it back.
+4. The exporter: C# writing tests for TypeScript.

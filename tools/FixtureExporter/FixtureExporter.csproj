@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the conformance fixtures in tests/fixtures from the C# game's own code.
+       It compiles MapWalk.Core's source files (and the texture painters) straight from the C# repo
+       next door, so the build output lands here, never in the C# repo. Run: npm run fixtures -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FixtureExporter</RootNamespace>
+    <MapWalkRepo Condition="'$(MapWalkRepo)' == ''">$(MSBuildThisFileDirectory)..\..\..\MapWalk\</MapWalkRepo>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\**\*.cs" Exclude="$(MapWalkRepo)src\MapWalk.Core\obj\**;$(MapWalkRepo)src\MapWalk.Core\bin\**" LinkBase="MapWalk.Core" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk\World\ProceduralTextures.cs" Link="MapWalk\ProceduralTextures.cs" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk\UI\HudTextures.cs" Link="MapWalk\HudTextures.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+</Project>

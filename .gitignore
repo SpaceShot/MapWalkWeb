@@ -2,3 +2,5 @@ node_modules/
 dist/
 coverage/
 *.local
+tools/**/bin/
+tools/**/obj/

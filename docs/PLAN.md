@@ -1,6 +1,6 @@
 # MapWalkWeb plan
 
-**Current step: W1 "Same seed, same dungeon" (part 1: randomness), not started.** W0 is done (2026-12-07).
+**Current step: overnight port W1-W8 on branch `port/w1-w8`, waiting for Chris to look.** W0 is done (2026-12-07).
 
 Kept short on purpose: what's needed to work on the current step. Background: `PORT-OPTIONS.md` (why three.js),
 `DECISIONS.md` (dated log), `HOW-IT-WORKS.md` (the teaching writeup, one section per step).
@@ -17,7 +17,7 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
 - [x] **W0. "Hello, browser."** Done 2026-12-07 (Chris played it in a browser tab). Tooling (Vite, TypeScript, Vitest, ESLint), the game loop, a first three.js scene,
   pointer-lock mouse look. The scene is World samples 1+2: the coloured room and pillar, WASD walking with no
   collision, and the F / C / Z teaching toggles (wireframe, culling, depth test).
-- [ ] **W1. "Same seed, same dungeon" (part 1): randomness.** Port .NET's seeded `System.Random`; a small C#
+- [x] **W1. "Same seed, same dungeon" (part 1): randomness.** Done 2026-12-08 overnight, waiting for Chris to look. Port .NET's seeded `System.Random`; a small C#
   exporter (in `tools/`, reading the C# repo's `MapWalk.Core`) writes fixtures; Vitest proves the sequences match.
 - [ ] **W2. The generator.** Grid, cell types, rooms, generator stages, settings + validation, `GridText`.
   Conformance: the ASCII grids of seeds 1-500 match the C# ones. `DungeonChecks` and the CsCheck properties
