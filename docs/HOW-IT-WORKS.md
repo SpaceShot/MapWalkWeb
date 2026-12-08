@@ -11,6 +11,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 0. The big picture: MonoGame words, web words
 1. Step W0: Hello, browser
 2. Step W1: Same seed, same dungeon (randomness)
+3. Step W2: The generator
 
 ---
 
@@ -397,3 +398,84 @@ yourself: let the reference implementation write the test data.
 2. Walk through Knuth's 55-number array (the diagram above).
 3. Run the tests with the `| 0` removed: watch exactly two seeds fail. Put it back.
 4. The exporter: C# writing tests for TypeScript.
+
+---
+
+## 3. Step W2: The generator
+
+**Goal:** the C# dungeon generator, line for line, in `src/core/dungeon/`. Proof: seeds 1 to 500 with the
+default settings, and 300 random (seed, settings) pairs, give the same grid and the same rooms as the C# code.
+**Try it:** `npm run dev`, then open http://localhost:5173/grid.html?seed=42 and compare it with the C# repo's
+`tests/MapWalk.Tests/Snapshots/Approved/SnapshotTests.Seed42_Grid.approved.txt`.
+
+### 3.1 The files, next to their C# originals
+
+```
+ src/core/dungeon/                      C# src/MapWalk.Core/Dungeon/
+   CellType.ts         enum + isOpen/isDoor   CellType.cs (enum + extension members)
+   GridPoint.ts        {x, y} + pointKey      Room.cs (record struct GridPoint)
+   Room.ts             class Room             Room.cs (record Room)
+   DungeonGrid.ts      cells + rooms          DungeonGrid.cs
+   GeneratorSettings.ts interface + defaults  GeneratorSettings.cs + .Validation.cs
+   DungeonGenerator.ts the list of stages     DungeonGenerator.cs
+   generation/*.ts     one function per stage Generation/*Stage.cs
+   GridText.ts         the grid as text       GridText.cs
+   DungeonChecks.ts    the lasting rules      DungeonChecks.cs
+```
+
+### 3.2 C# features and their TypeScript stand-ins
+
+| C# | TypeScript | Watch out for |
+|---|---|---|
+| `record GeneratorSettings` with `init` | `interface` with `readonly` fields + a frozen `DefaultSettings` | `with { X = 1 }` becomes `{ ...DefaultSettings, x: 1 }` (object spread). |
+| `record struct GridPoint` as a `HashSet` key | `{x, y}` plus `pointKey(p)` = `"x,y"` | **JS `Map`/`Set` compare objects by reference.** Two `{x:1,y:2}` are different keys. Key by a string. |
+| `CellType[,]` | one flat array, index `y * width + x` | No 2D arrays in JS. (Arrays of arrays work but are slower and easy to get backwards.) |
+| `enum CellType : byte` + extension members | `enum CellType` + plain functions `isOpen(cell)` | TS enums are fine; free functions replace C# 14 extension blocks. |
+| `interface IGenerationStage` + 6 classes | `type GenerationStage = (context) => void` + 6 functions | A stage has one method and no state, so a function *is* the stage. |
+| `IEnumerable` + `yield return` | `function*` + `yield` | Same idea, same keyword. |
+| `int / 2` | `Math.trunc(x / 2)` | JS `/` gives fractions. |
+| `List.RemoveAt(i)` | `array.splice(i, 1)` | |
+| `Rooms[^1]` | `rooms.at(-1)` | |
+| `Room?` (null) | `Room \| undefined` | `noUncheckedIndexedAccess` makes `rooms[0]` possibly `undefined`, like a nullable warning. |
+
+### 3.3 Where determinism can quietly break
+
+Same algorithm isn't enough: the **order of random draws** and the **order of iteration** must match too.
+
+- `RoomStage` draws width, height, x, y, in that order, every attempt, even for rejected rooms.
+- `CorridorStage`'s minimum spanning tree loops over a `HashSet<Room>`. A .NET `HashSet` that's only ever added to
+  iterates in insertion order, and so does a JS `Set`, so ties between equal distances are broken the same way.
+- `DoorStage` sorts its candidates by (y, x) first. The C# code does this on purpose ("fixed order keeps it
+  deterministic") because hash order is not something to rely on. A nice detail to point at in the episode.
+- `List.Sort` in C# isn't stable, JS `sort` is. It doesn't matter here: no two rooms share a top-left corner,
+  so the order is total and every sort gives the same answer.
+
+### 3.4 Tests
+
+- `tests/core/dungeon/Conformance.test.ts`: the 500 default grids and room lists, then 300 random settings
+  pairs (compared by SHA-256 hash of the grid text, computed with the browser-standard `crypto.subtle`).
+- `tests/core/dungeon/Generator.test.ts`: `DungeonChecks` over seeds 1-500 (the C# `--selftest`), the five CsCheck
+  property tests ported to **fast-check** (same idea: random inputs, a rule, shrinking on failure), and the
+  settings validation.
+
+Vitest loads the 1.6 MB text fixture with Vite's `?raw` import (`import text from "...txt?raw"`), no file
+system code needed. `.gitattributes` marks the fixtures `-text` so Git on Windows never turns their `\n` into
+`\r\n`.
+
+### 3.5 Episode notes
+
+**Title idea:** "Seed 42 on both sides: porting a dungeon generator and proving it."
+
+**Before:** a random number generator that matches. **After:** the whole generator, and 800 dungeons that match
+the C# ones cell for cell, checked in about a second.
+
+**The lesson:** a port is only as good as its proof. Most of the generator translates mechanically; the
+interesting parts are the C# features JS doesn't have (value equality, 2D arrays, integer division) and the
+quiet places where iteration order decides the outcome.
+
+**Show running order (suggestion):**
+1. The C# game's seed 42 next to `grid.html?seed=42`.
+2. One stage side by side (`RoomStage.cs` / `RoomStage.ts`).
+3. The `HashSet<GridPoint>` trap: a JS `Set` of `{x, y}` objects that never finds anything.
+4. Break determinism on purpose (swap two random draws in `RoomStage`): 500 seeds fail at once. Undo.
+5. fast-check shrinking a broken rule to a tiny dungeon.

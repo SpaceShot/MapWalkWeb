@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MapWalk grid</title>
+    <style>
+      body { background: #1b1814; color: #e8e0d0; font-family: system-ui, sans-serif; margin: 16px; }
+      pre { font: 14px/1.05 Consolas, "Courier New", monospace; letter-spacing: 1px; }
+      a { color: #9cc0f0; }
+      .rooms { font-size: 13px; color: #b8b0a0; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">MapWalk grid</h1>
+    <p>
+      The dungeon as text, exactly as the C# <code>GridText</code> draws it. <code>?seed=42</code> picks the seed.
+      <a id="prev" href="#">previous seed</a> · <a id="next" href="#">next seed</a> · <a href="./">play</a>
+    </p>
+    <pre id="grid"></pre>
+    <p class="rooms" id="rooms"></p>
+    <script type="module" src="/src/debug/gridPage.ts"></script>
+  </body>
+</html>

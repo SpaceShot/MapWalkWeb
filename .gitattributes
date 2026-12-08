@@ -1,0 +1,2 @@
+# The conformance fixtures are compared byte for byte: keep their line endings as the exporter wrote them.
+tests/fixtures/** -text

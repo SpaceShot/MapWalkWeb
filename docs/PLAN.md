@@ -19,7 +19,7 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
   collision, and the F / C / Z teaching toggles (wireframe, culling, depth test).
 - [x] **W1. "Same seed, same dungeon" (part 1): randomness.** Done 2026-12-08 overnight, waiting for Chris to look. Port .NET's seeded `System.Random`; a small C#
   exporter (in `tools/`, reading the C# repo's `MapWalk.Core`) writes fixtures; Vitest proves the sequences match.
-- [ ] **W2. The generator.** Grid, cell types, rooms, generator stages, settings + validation, `GridText`.
+- [x] **W2. The generator.** Done 2026-12-08 overnight, waiting for Chris to look. Grid, cell types, rooms, generator stages, settings + validation, `GridText`.
   Conformance: the ASCII grids of seeds 1-500 match the C# ones. `DungeonChecks` and the CsCheck properties
   ported to fast-check. A debug page shows the grid as text.
 - [ ] **W3. Grid to walls.** `MeshBuilder`/`DungeonMeshBuilder` as `BufferGeometry`, procedural textures as
