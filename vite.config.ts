@@ -4,15 +4,14 @@ import { defineConfig } from "vitest/config";
 // Vitest, the test runner, reads the "test" part of the same file.
 export default defineConfig({
   base: "./", // relative paths in dist/, so the build works from any folder or host
+  assetsInclude: ["**/*.glb"], // glTF binary models: files, not code (tests import them with ?inline)
   build: {
     target: "es2023",
     // three.js alone is about 530 KB minified (130 KB gzipped); that is expected, so warn only above 700 KB.
     chunkSizeWarningLimit: 700,
-    // Pages: the game, plus debug aids: grid.html (the dungeon as text), map.html (the pencil map).
-    rolldownOptions: { input: { main: "index.html", grid: "grid.html", map: "map.html" } },
+    // Pages: the game, plus debug aids: grid.html (the dungeon as text), map.html (the pencil map), models.html (the characters).
+    rolldownOptions: { input: { main: "index.html", grid: "grid.html", map: "map.html", models: "models.html" } },
   },
-  // golden.html (dev only) reads the C# game's approved golden images, to compare pictures with the reference.
-  server: { fs: { allow: [".", "../MapWalk/tests/MapWalk.Rendering.Tests/Approved"] } },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node", // tests run without a browser: only src/core and plain maths may be tested here

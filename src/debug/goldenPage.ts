@@ -3,7 +3,9 @@
  * C#: `tests/MapWalk.Rendering.Tests/GoldenImageTests.cs`. Each view runs the real game in a hidden 1280 x 720
  * <iframe> with `&shot`; when the game says the frame is ready, its two canvases (3D + HUD) are combined and diffed.
  */
-const Approved = "/@fs/C:/Source/Games/MapWalk/tests/MapWalk.Rendering.Tests/Approved";
+// A copy of C# main's approved pictures, made by `npm run golden:images` (git archive: works whatever branch the C#
+// checkout is on, and never touches it).
+const Approved = "/tools/.csharp/main/tests/MapWalk.Rendering.Tests/Approved";
 const views: [name: string, query: string][] = [
   ["Start", "seed=42"],
   ["Door_Closed", "seed=42&spawnat=40.5,8.5,90"],
@@ -25,7 +27,7 @@ function canvas(width = W, height = H): [HTMLCanvasElement, CanvasRenderingConte
 
 async function shoot(query: string): Promise<HTMLCanvasElement> {
   const frame = document.createElement("iframe");
-  frame.src = `./?${query}&shot`;
+  frame.src = `./?${query}&shot&npcs=0`; // the C# golden images come from main, which has no characters
   document.body.append(frame);
   const doc = await new Promise<Document>((resolve, reject) => {
     const started = performance.now();

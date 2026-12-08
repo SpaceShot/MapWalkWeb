@@ -60,6 +60,7 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | `&opendoors` | `--opendoors` | Every door starts open |
 | `&shot` | `--shot file.png` | One still frame (doors settled, no flicker), used by `golden.html` |
 | `&invert=0` / `&invert=1` | (none) | Mouse Y not inverted / inverted for this visit; the saved setting is kept |
+| `&npcs=3` | `--npcs 3` | (branch `proto/models`) How many wandering characters; default 5, 0 for none |
 
 ## Debug pages (with `npm run dev`)
 
@@ -67,7 +68,8 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 |---|---|
 | `/grid.html?seed=42` | The dungeon as text, like the C# `GridText` |
 | `/map.html?seed=42` | The full-resolution pencil map (the C# `--savemap`), with a download link |
-| `/golden.html` | The C# golden-image views drawn by this port, next to the C# pictures, with the difference (reads `../MapWalk`) |
+| `/golden.html` | The C# golden-image views drawn by this port, next to the C# pictures, with the difference (run `npm run golden:images` once first: it copies the pictures from C# `main` with `git archive`) |
+| `/models.html` | (branch `proto/models`) The C# `--modelinfo` report for each character, and each one turning in the torchlight, playing any of its clips |
 
 ## Conformance fixtures
 
@@ -79,16 +81,31 @@ map). They compile the C# sources from `../MapWalk` without writing anything the
 npm run fixtures   # needs the .NET SDK and the MapWalk repo next to this one
 ```
 
+On branch `proto/models`, `tools/ModelFixtures` writes `models.json` (what the C# glTF loader reads, and skinned poses)
+and `wanderers.json` (where the C# wanderers walk). It compiles a copy of the C# branch `proto/models` that
+`tools/extract-csharp.mjs` takes with `git archive` (so it works whatever branch the C# checkout is on):
+
+```sh
+npm run fixtures:models
+```
+
+## Asset licences
+
+| Asset | Source | Licence |
+|---|---|---|
+| `public/models/kenney-mini/` (knight, zombie, `Textures/colormap.png`) | Kenney, Mini Characters 2.0 (https://kenney.nl/assets/mini-characters), copied from the C# repo's `assets/` | CC0 1.0 (credit "Kenney" appreciated, not required; see `License.txt` there) |
+
 ## Repo layout
 
 | Folder | What's in it |
 |---|---|
-| `src/core` | Game state and rules: random numbers, the dungeon generator, the player, doors. No DOM, no WebGL, so it is tested in Node. |
+| `src/core` | Game state and rules: random numbers, the dungeon generator, the player, doors, wanderers, and the model maths (`src/core/models`: glTF reader, skeleton, clips, animator). No DOM, no WebGL, so it is tested in Node. |
 | `src/game` | The game loop, input, start options, the game class. |
-| `src/world` | The 3D scene: meshes, textures, the BasicEffect shader. |
+| `src/world` | The 3D scene: meshes, textures, the BasicEffect and SkinnedEffect shaders, the characters. |
 | `src/map` | The pencil map. |
 | `src/ui` | Minimap, full map, settings. |
 | `src/debug` | The debug pages. |
 | `tests` | Vitest tests and the C# fixtures. |
 | `tools` | The C# fixture exporters. |
+| `public` | Files served as they are: the character models. |
 | `docs` | How it works, the plan, decisions, and why three.js. |

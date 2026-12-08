@@ -2,6 +2,7 @@ import { ColorManagement, LinearSRGBColorSpace, PerspectiveCamera, WebGLRenderer
 import { DoorSet } from "../core/dungeon/DoorSet";
 import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
 import type { DungeonGrid } from "../core/dungeon/DungeonGrid";
+import { cellInFrontOf } from "../core/world/Crowd";
 import { DoorAnimator } from "../core/world/DoorAnimator";
 import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
 import { Player } from "../core/world/Player";
@@ -12,6 +13,7 @@ import type { ControlSettings } from "../ui/ControlSettings";
 import { drawFullMap } from "../ui/FullMap";
 import type { HudSettings } from "../ui/HudSettings";
 import { context, Minimap, minimapSizeFor } from "../ui/Minimap";
+import { Characters } from "../world/Characters";
 import { DungeonRenderer, FogColor } from "../world/DungeonRenderer";
 import type { Game } from "./GameLoop";
 import type { Keyboard } from "./Keyboard";
@@ -51,6 +53,8 @@ export class DungeonGame implements Game {
   private readonly view = new FirstPersonCamera(); // C#: _camera (here "camera" is three's PerspectiveCamera)
   private readonly torch = new TorchLight();
   private readonly minimap = new Minimap();
+  private readonly characters: Characters; // prototype: wandering animated characters (C# branch proto/models)
+  private charactersReady = false;
 
   // Game state.
   private dungeon!: DungeonGrid;
@@ -72,6 +76,9 @@ export class DungeonGame implements Game {
     this.camera = new PerspectiveCamera(Tuning.fieldOfViewDegrees, 1, 0.02, 200);
     this.hudContext = context(services.hud);
     this.controller = new PlayerController(services.settings, services.keyboard, services.mouse);
+    this.characters = new Characters(this.dungeonRenderer.scene, this.dungeonRenderer.lighting);
+    this.characters.ready.then(() => { this.charactersReady = true; },
+      (error: unknown) => { services.status.textContent = `Characters failed to load: ${String(error)}`; this.charactersReady = true; });
     this.showMap = options.showMap;
     this.view.overhead = options.overhead;
     this.newDungeon(options.seed ?? newSeed());
@@ -96,6 +103,7 @@ export class DungeonGame implements Game {
     this.doorAnimator = new DoorAnimator(this.dungeon, this.doors);
     this.map = renderMapCanvas(this.dungeon);
     this.dungeonRenderer.load(this.dungeon, this.doors.doors);
+    this.characters.populate(this.dungeon, this.doors, this.options.npcs, cellInFrontOf(this.dungeon, this.player));
     this.services.status.textContent = message;
     document.title = `MapWalk - seed ${seed}`;
   }
@@ -121,6 +129,7 @@ export class DungeonGame implements Game {
     if (this.options.shot) {
       // A still shot must be the same every run: no input, no time passing (so no torch flicker or head bob),
       // and doors already where they are heading. C#: the --shot branch of Update.
+      this.characters.update(0); // poses the crowd where it starts, standing
       this.doorAnimator.settle();
       this.view.update(this.player, 0, this.services.settings.headBob);
       const [start, end] = this.view.overhead ? [60, 120] : [Tuning.fogStart, Tuning.fogEnd];
@@ -145,6 +154,7 @@ export class DungeonGame implements Game {
     }
     keys.endFrame();
 
+    this.characters.update(seconds); // before the door animator: a wanderer may have just opened a door
     this.doorAnimator.update(seconds);
     this.torch.update(seconds);
     this.view.update(this.player, seconds, this.services.settings.headBob);
@@ -179,7 +189,8 @@ export class DungeonGame implements Game {
 
   /** In shot mode, tells golden.html the frame is ready to read. */
   private shotTaken(): void {
-    if (this.options.shot) document.body.dataset.shot = "ready";
+    // The characters arrive over the network: wait for them (or for none, with &npcs=0) before saying so.
+    if (this.options.shot && (this.charactersReady || this.options.npcs === 0)) document.body.dataset.shot = "ready";
   }
 
   /** Match the drawing sizes to the window. C#: `OnClientSizeChanged`. */

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the fixtures for the animated-characters prototype (C# branch proto/models) from the C# code itself:
+       the glTF loader's output, skinned poses, and wanderer walks. It compiles MapWalk.Core from a copy of that
+       commit made by tools/extract-csharp.mjs (git archive: the C# checkout is never touched).
+       Run: npm run fixtures:models -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <MapWalkRepo Condition="'$(MapWalkRepo)' == ''">$(MSBuildThisFileDirectory)..\.csharp\proto-models\</MapWalkRepo>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\**\*.cs" LinkBase="MapWalk.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+    <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
+  </ItemGroup>
+</Project>

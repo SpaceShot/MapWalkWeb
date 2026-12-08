@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MapWalk models</title>
+    <style>
+      body { background: #26221e; color: #e8e0d0; font-family: system-ui, sans-serif; margin: 16px; }
+      a { color: #9cc0f0; }
+      .model { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; }
+      canvas { width: 320px; height: 320px; background: #060504; border: 1px solid #554; }
+      pre { margin: 0; font-size: 12px; max-height: 320px; overflow: auto; }
+      select { margin-top: 6px; }
+    </style>
+  </head>
+  <body>
+    <h1>MapWalk models</h1>
+    <p>
+      The characters of the C# prototype branch <code>proto/models</code> (Kenney's Mini Characters, CC0): what the C#
+      <code>--modelinfo file.glb</code> prints, and each model turning slowly in the dungeon's torchlight, playing a clip.
+      <a href="./">play</a>
+    </p>
+    <div id="models"></div>
+    <script type="module" src="/src/debug/modelsPage.ts"></script>
+  </body>
+</html>

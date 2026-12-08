@@ -36,6 +36,10 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
   branch by `.github/workflows/pages.yml` after `npm run check` passes. To put a branch online:
   `git push --force-with-lease origin <branch>:pages`.
 
+**Branch `proto/models`** (2026-12-08, waiting for Chris to look): the C# prototype of the same name (`9526c42`),
+Kenney characters with skinned animation wandering the dungeon. Not on `main`, like the C# one. See
+`HOW-IT-WORKS.md` section 10.
+
 ## Status
 
 W0–W8 ported overnight 2026-12-08 on branch `port/w1-w8` (one commit per step), mirroring C# `0cd2f3d` (T3). Fast-forwarded to `main` after Chris looked. 79 tests; all six C# golden views match (`golden.html`).
@@ -50,6 +54,10 @@ W0–W8 ported overnight 2026-12-08 on branch `port/w1-w8` (one commit per step)
   Esc always releases pointer lock, so Esc can't mean "quit".
 - `npm run fixtures` re-exports the conformance fixtures from the C# repo (needs the .NET SDK); run it when the C# game changes, then `npm run check`.
 - `/golden.html` (dev server only) compares the six C# golden images with the port: run it after any rendering change.
+  Run `npm run golden:images` once first: it copies them from C# `main` with `git archive`, so it works whatever
+  branch the C# checkout is on.
+- `npm run fixtures` compiles the C# checkout as it is, so that must be on `main`. `npm run fixtures:models` (branch
+  `proto/models`) takes its C# code with `git archive` and doesn't care.
 
 ## Ideas for later
 

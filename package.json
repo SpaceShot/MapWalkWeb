@@ -12,7 +12,9 @@
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "fixtures": "dotnet run --project tools/FixtureExporter -- tests/fixtures && dotnet run --project tools/MapRecorder -- tests/fixtures"
+    "fixtures": "dotnet run --project tools/FixtureExporter -- tests/fixtures && dotnet run --project tools/MapRecorder -- tests/fixtures",
+    "fixtures:models": "node tools/extract-csharp.mjs proto/models proto-models && dotnet run --project tools/ModelFixtures -- tests/fixtures tools/.csharp/proto-models",
+    "golden:images": "node tools/extract-csharp.mjs main main tests/MapWalk.Rendering.Tests/Approved"
   },
   "dependencies": {
     "three": "^0.187.0"
