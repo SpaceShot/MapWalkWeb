@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Records what the C# pencil map draws, without a GPU: it compiles the C# game's map code (from ../MapWalk,
+       read only) against stand-in SpriteBatch / Texture2D / GraphicsDevice classes (FakeGraphics.cs) that write
+       every sprite draw down instead of drawing it. The stand-ins share MonoGame's names, so the compiler picks
+       them over MonoGame's own (warning CS0436, expected here and silenced). Run: npm run fixtures -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <MapWalkRepo Condition="'$(MapWalkRepo)' == ''">$(MSBuildThisFileDirectory)..\..\..\MapWalk\</MapWalkRepo>
+    <NoWarn>$(NoWarn);CS0436;CS9113</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\Dungeon\**\*.cs" LinkBase="MapWalk.Core\Dungeon" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk\Map\*.cs" LinkBase="MapWalk\Map" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk\UI\HudTextures.cs" Link="MapWalk\UI\HudTextures.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+</Project>

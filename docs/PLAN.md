@@ -27,7 +27,7 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
 - [x] **W4. Walking for real.** Done 2026-12-08 overnight, waiting for Chris to look. `Player` with collision, `DoorSet`, `DoorLayout`, `DoorAnimator`, doors and
   secret doors (Space), `ControlSettings`.
 - [x] **W5. Feel.** Done 2026-12-08 overnight, waiting for Chris to look. Torch flicker, head bob, overhead debug camera.
-- [ ] **W6. The pencil map.** Paper, pen, stroke font, symbols on Canvas 2D, drawn once per dungeon. Compared with
+- [x] **W6. The pencil map.** Done 2026-12-08 overnight, waiting for Chris to look. Paper, pen, stroke font, symbols on Canvas 2D, drawn once per dungeon. Compared with
   the C# `--savemap` PNG for seed 42: the style must not change.
 - [ ] **W7. Minimap and full map.** Torn scrap with `destination-in`, corners, Tab / Shift+Tab, M.
 - [ ] **W8. A proper browser game.** URL options (seed, spawnat, map, overhead, opendoors), settings saved in

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MapWalk pencil map</title>
+    <style>
+      body { background: #26221e; color: #e8e0d0; font-family: system-ui, sans-serif; margin: 16px; }
+      a { color: #9cc0f0; }
+      canvas { display: block; margin-top: 12px; max-width: 100%; height: auto; image-rendering: auto; }
+      #full canvas { max-width: none; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">MapWalk pencil map</h1>
+    <p>
+      The full-resolution pencil map, as the C# game's <code>--savemap</code> writes it. <code>?seed=42</code> picks the seed,
+      <code>&amp;full</code> shows it at 1:1. <a id="download" href="#">Download PNG</a> · <a href="./">play</a>
+    </p>
+    <div id="map"></div>
+    <script type="module" src="/src/debug/mapPage.ts"></script>
+  </body>
+</html>

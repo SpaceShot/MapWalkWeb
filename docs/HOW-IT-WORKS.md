@@ -15,6 +15,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 4. Step W3: Grid to walls
 5. Step W4: Walking for real
 6. Step W5: Feel
+7. Step W6: The pencil map
 
 ---
 
@@ -675,3 +676,83 @@ classes; test the rules ("stops when you stop"), and leave "does it feel right" 
 1. Side by side: `torchFlicker: 0` vs `0.06`. Then head bob off and on.
 2. Why distance, not time: walk into a wall, the bob stops.
 3. F2: the overhead view, and why its fog is pushed back to 60-120.
+
+---
+
+## 7. Step W6: The pencil map
+
+**Goal:** the C# game's hand-drawn map, **unchanged in style**: the same paper, the same 16,000-odd wobbly pencil
+pieces, in the same places. **Try it:** http://localhost:5173/map.html?seed=42 (add `&full` for 1:1), next to
+the C# golden image `GoldenImageTests.PencilMap_Seed42.approved.png`.
+
+### 7.1 The files
+
+```
+ src/map/Float32.ts        C# float maths for Vector2 (Math.fround everywhere)
+ src/map/MapSink.ts        "SpriteBatch.Draw" as an interface: where the strokes go
+ src/map/PaperTexture.ts   the graph paper's pixels                      C# Map/PaperTexture.cs
+ src/map/PencilPen.ts      wobbly lines made of stroke pieces             C# Map/PencilPen.cs
+ src/map/StrokeFont.ts     the handwriting font                           C# Map/StrokeFont.cs
+ src/map/MapSymbols.ts     doors, stairs, traps, pits, hatching           C# Map/MapSymbols.cs
+ src/map/PencilMap.ts      the whole map, in the C# order                 C# Map/PencilMapRenderer.cs
+ src/map/CanvasMapSink.ts  draws the strokes on a Canvas 2D
+```
+
+### 7.2 Separate *what* is drawn from *how*
+
+The C# pen calls `SpriteBatch.Draw` directly. The port's pen calls a `MapSink` instead, a one-method interface.
+Two sinks exist: `CanvasMapSink` draws on a canvas, and the tests' recorder writes each piece down. That one
+decision makes the pencil map testable in Node, with no browser.
+
+### 7.3 Proving the drawing is the same: a C# SpriteBatch that writes things down
+
+The pen's random numbers depend on its lengths (a 15-pixel line has three wobbly pieces, a 14-pixel one two), so
+if one length rounds differently, every later random number lands somewhere else and the whole map changes. How
+do you check 16,000 strokes?
+
+`tools/MapRecorder` compiles the C# game's real map code (read from `../MapWalk`) against **stand-in classes
+named `SpriteBatch`, `Texture2D` and `GraphicsDevice`** (`FakeGraphics.cs`). When a source file defines a type
+with the same name as one in a referenced assembly, the C# compiler uses the source one (warning CS0436). So
+the C# map code runs unchanged, but `SpriteBatch.Draw` writes each piece (position, angle, length, thickness,
+colour) to `tests/fixtures/pencilmap-42.txt`, and `Texture2D.SetData` keeps the paper's pixels for a hash.
+No GPU needed.
+
+`tests/map/PencilMap.test.ts` then checks, for seeds 42 and 7: the paper's SHA-256 is identical, the number of
+pieces is identical, and every piece is in the same place to a thousandth of a pixel with exactly the same
+colour. They are, on the first run, because `Float32.ts` rounds every `Vector2` operation to a 32-bit float
+(`Math.fround`) as C# does.
+
+### 7.4 SpriteBatch on a canvas (`src/map/CanvasMapSink.ts`)
+
+```
+  MonoGame                                        Canvas 2D
+  SpriteBatch.Draw(stroke, position, null, colour, ctx.setTransform(cos, sin, -sin, cos, x, y)
+      rotation, origin, scale, ...)               ctx.fillRect(0, -thickness/2, length, thickness)
+  the 1x3 stroke texture, linear filtering        a linear gradient: alpha 0.3 / 1 / 0.3 at 1/6, 1/2, 5/6
+  premultiplied colour (AlphaBlend)               straight colour: rgb divided by alpha
+  RenderTarget2D drawn once per dungeon           a canvas element drawn once, then drawImage'd
+```
+
+Compared with the C# golden image, 92% of the pixels are identical (all of the paper) and the mean difference
+is under 1 out of 255. The rest is anti-aliasing: the GPU and the canvas cover a stroke's edge pixels a little
+differently. Side by side and zoomed in, the strokes are the same.
+
+To make that comparison in the browser, the dev server may read the C# repo's golden-image folder
+(`server.fs.allow` in `vite.config.ts`; Vite serves files outside the project only when told to).
+
+### 7.5 Episode notes
+
+**Title idea:** "16,000 pencil strokes, proven identical."
+
+**Before:** a map only the C# game could draw. **After:** the same map in a canvas, in about a quarter of a
+second, proven stroke by stroke.
+
+**The lesson:** to port something visual *exactly*, test the drawing *instructions*, not just the pixels. And a
+trick worth knowing in C#: types in your own source win over referenced ones, which lets a test harness swap
+out SpriteBatch without touching the code under test.
+
+**Show running order (suggestion):**
+1. The two maps side by side, zoomed.
+2. Remove one `Math.fround` from `PencilPen.ts`: the test says which piece is the first to differ.
+3. `FakeGraphics.cs`: a SpriteBatch that writes instead of draws.
+4. The 1x3 stroke texture as a canvas gradient.

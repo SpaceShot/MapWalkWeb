@@ -8,9 +8,11 @@ export default defineConfig({
     target: "es2023",
     // three.js alone is about 530 KB minified (130 KB gzipped); that is expected, so warn only above 700 KB.
     chunkSizeWarningLimit: 700,
-    // Two pages: the game, and grid.html (the dungeon as text, a debug aid).
-    rolldownOptions: { input: { main: "index.html", grid: "grid.html" } },
+    // Pages: the game, plus debug aids: grid.html (the dungeon as text), map.html (the pencil map).
+    rolldownOptions: { input: { main: "index.html", grid: "grid.html", map: "map.html" } },
   },
+  // golden.html (dev only) reads the C# game's approved golden images, to compare pictures with the reference.
+  server: { fs: { allow: [".", "../MapWalk/tests/MapWalk.Rendering.Tests/Approved"] } },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node", // tests run without a browser: only src/core and plain maths may be tested here
