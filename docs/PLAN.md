@@ -24,7 +24,7 @@ The early steps mirror the C# **World samples**, so viewers who saw that series 
   ported to fast-check. A debug page shows the grid as text.
 - [x] **W3. Grid to walls.** Done 2026-12-08 overnight, waiting for Chris to look. `MeshBuilder`/`DungeonMeshBuilder` as `BufferGeometry`, procedural textures as
   `DataTexture`s with mipmaps, `BasicEffect`-style light and fog.
-- [ ] **W4. Walking for real.** `Player` with collision, `DoorSet`, `DoorLayout`, `DoorAnimator`, doors and
+- [x] **W4. Walking for real.** Done 2026-12-08 overnight, waiting for Chris to look. `Player` with collision, `DoorSet`, `DoorLayout`, `DoorAnimator`, doors and
   secret doors (Space), `ControlSettings`.
 - [ ] **W5. Feel.** Torch flicker, head bob, overhead debug camera.
 - [ ] **W6. The pencil map.** Paper, pen, stroke font, symbols on Canvas 2D, drawn once per dungeon. Compared with

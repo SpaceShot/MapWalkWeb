@@ -13,6 +13,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 2. Step W1: Same seed, same dungeon (randomness)
 3. Step W2: The generator
 4. Step W3: Grid to walls
+5. Step W4: Walking for real
 
 ---
 
@@ -561,3 +562,67 @@ textures.
 2. `Forward` is -Z: the XNA naming trap.
 3. The texture test failing with the `Math.fround`s removed (count the differing pixels), then passing.
 4. The BasicEffect shader: 12 lines of GLSL. Change the fog to radial distance and see the difference.
+
+---
+
+## 5. Step W4: Walking for real
+
+**Goal:** the C# player: collision with walls (sliding along them), doors that swing open with Space, secret
+doors that look like wall until you try to open them. **Try it:** walk to the door ahead of the start, press
+Space. Seed 42's secret door is in the west wall of room 3 (see `grid.html?seed=42`, the `S`).
+
+### 5.1 The files
+
+```
+ src/core/dungeon/DoorSet.ts      which doors are open (game state)          C# Dungeon/DoorSet.cs
+ src/core/world/Box2.ts           collision rectangles on the floor          C# World/Box2.cs
+ src/core/world/DoorLayout.ts     where door parts are, how they move        C# World/DoorLayout.cs   (W3)
+ src/core/world/DoorAnimator.ts   how open each door *looks* (0..1, eased)   C# World/DoorAnimator.cs
+ src/core/world/Player.ts         position, facing, Move (collision), Act    C# World/Player.cs
+ src/core/world/DungeonReport.ts  the --describe report                      C# World/DungeonReport.cs
+ src/game/PlayerController.ts     keys + mouse -> Player commands            C# UI/PlayerController.cs
+```
+
+Three layers, as in the C# game: **state** (`DoorSet`: is the door open?), **rules** (`Player.act` toggles it,
+`Player.move` collides with what `DoorLayout.blockers` says is solid) and **looks** (`DoorAnimator` eases the
+picture toward the state; `DungeonRenderer` poses the meshes). A door is open for collision the moment you press
+Space; the swing is only drawing.
+
+### 5.2 Axis-separated collision
+
+`Player.move` moves along X, pushes out of anything it now overlaps, then does the same along Z. Because each
+push is along one axis, walking diagonally into a wall keeps the sideways part: you slide. The C# HOW-IT-WORKS
+explains it with diagrams; the port is line for line. One difference: C# does it in `float`, JavaScript in
+`double`. That changes positions in the 7th decimal place, which no one can see and no rule depends on, so
+unlike the generator, the player doesn't need `Math.fround`.
+
+### 5.3 What a C# developer notices
+
+- **No `out` parameters.** `Player.TrySpawnAt(..., out string? problem)` becomes `trySpawnAt(...)` returning
+  `Player | string`: the player, or the reason. TypeScript narrows it with `typeof result === "string"`.
+- **Enums vs string unions.** `ActionResult` is a union of string literals (`"OpenedDoor" | "ClosedDoor" | ...`):
+  readable in the debugger and in `console.log`, and still checked by the compiler.
+- **Properties.** `get position()` is a C# getter-only property; the private field behind it is `pos`.
+
+### 5.4 Tests (`tests/core/world/`)
+
+The C# `PlayerChecks` are ported as test helpers: for every door of seeds 1-200, walk at it closed (must stop),
+press Space, walk on (must pass); and a 4000-step random walk per seed that must never end inside rock (its
+random choices come from `DotNetRandom(seed)`, like the C# one). Plus Box2, DoorSet, DoorAnimator, and the seed 42
+`--describe` report compared word for word with the C# output.
+
+### 5.5 Episode notes
+
+**Title idea:** "Walls you can't walk through, doors you can open."
+
+**Before:** a ghost walking through walls. **After:** collision, sliding, doors and secret doors, the same rules
+as the C# game, with the C# test suite ported.
+
+**The lesson:** keep state, rules and looks apart, and the port is mechanical: `Player.ts` doesn't know three.js
+exists, so it runs in Node under Vitest, walking through 1,400 doors in about a second.
+
+**Show running order (suggestion):**
+1. Walk into a wall at an angle: sliding. Show `move()`.
+2. Open a door; open the secret one (find the `S` on `grid.html` first).
+3. The door test: what it does, and that it's the C# test, ported.
+4. `Player | string` vs `out string?`.
