@@ -19,7 +19,11 @@ export const Tuning = {
 
   // Player body
   playerRadius: 0.2, // half the width of the player's collision square, in cells
-  reachDistance: 1.3, // how far away a door can be used, from the door cell's centre
+  reachDistance: 1.3, // how far away a door or chest can be used, from its cell's centre
+
+  // Props
+  chestWidth: 0.4, // the chest's longer side, in cells (about 4 ft)
+  crateWidth: 0.35, // the crate is a cube, so this is its height too (about as tall as the chest)
 
   // Doors
   doorOpenSeconds: 0.45,

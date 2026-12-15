@@ -1,8 +1,12 @@
 import { DungeonGame } from "./game/DungeonGame";
-import { runGameLoop } from "./game/GameLoop";
+import { StepSeconds } from "./core/replays/Replay";
+import { readReplay } from "./core/replays/ReplayFile";
+import { runFlatOut, runGameLoop } from "./game/GameLoop";
 import { Keyboard } from "./game/Keyboard";
 import { PointerLook } from "./game/PointerLook";
+import { SoakMeter } from "./game/SoakMeter";
 import { parseStartOptions } from "./game/StartOptions";
+import { saveFile } from "./ui/saveFile";
 import { loadSettings, saveSettings } from "./ui/SavedSettings";
 
 /**
@@ -84,5 +88,76 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) keyboard.clear();
 });
 
+// ---- Recordings and replays (C#: --record, --replay). ----
+
+/** Nobody needs the mouse to watch, so the game runs without the overlay; keys like F2 and M still work. */
+function watch(): void {
+  overlay.classList.add("hidden");
+  keyboard.enabled = true;
+}
+
+/** Plays the text of a .replay file, or says what is wrong with it. */
+function playReplay(text: string, name: string): void {
+  try {
+    game.playReplay(readReplay(text, name));
+    delete document.body.dataset.replay;
+    watch();
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : String(error);
+  }
+}
+
+game.onReplayEnd = ({ ok }) => {
+  document.body.dataset.replay = ok ? "ok" : "different"; // golden.html reads this; C#: the exit code
+  overlay.classList.remove("hidden");
+  keyboard.clear();
+  keyboard.enabled = false;
+};
+
+const saveRecording = element("save-recording", HTMLButtonElement);
+saveRecording.hidden = !options.record;
+saveRecording.addEventListener("click", () => { game.saveRecording(); });
+
+// A page can't open a file by its path; the player picks one, and we get to read just that one.
+const replayFile = element("replay-file", HTMLInputElement);
+element("open-replay", HTMLButtonElement).addEventListener("click", () => { replayFile.click(); });
+replayFile.addEventListener("change", () => {
+  const [file] = replayFile.files ?? [];
+  replayFile.value = ""; // so picking the same file again counts as a change
+  if (file) void file.text().then((text) => { playReplay(text, file.name); });
+});
+
+if (options.replay !== undefined) {
+  const name = `${options.replay}.replay`;
+  void fetch(`${import.meta.env.BASE_URL}replays/${name}`).then(async (response) => {
+    if (response.ok) playReplay(await response.text(), name);
+    else status.textContent = `There is no replay called ${name} here.`;
+  });
+}
+
+// ---- Start. ----
+
+/** `&soak=60`: a monkey plays as fast as the machine can go, then the report comes up. C#: --soak. */
+function soak(seconds: number): void {
+  game.startSoak();
+  watch();
+  const meter = new SoakMeter(seconds);
+  runFlatOut(() => {
+    meter.measure(() => {
+      game.update(StepSeconds);
+      game.draw();
+      game.waitForGpu();
+    });
+    if (!meter.isDone) return true;
+    const { ok, text } = meter.finish(`seed ${game.seed}, a monkey (RandomInput seed 1) playing for ${seconds} s of real time, no vsync`);
+    document.body.dataset.soak = ok ? "ok" : "over";
+    element("report-text", HTMLElement).textContent = text;
+    element("report", HTMLElement).hidden = false;
+    element("save-report", HTMLButtonElement).onclick = () => { saveFile(`soak-${game.seed}.txt`, text); };
+    return false;
+  });
+}
+
 if (options.shot) overlay.classList.add("hidden"); // a still shot has no overlay
-runGameLoop(game);
+if (options.soakSeconds > 0) soak(options.soakSeconds);
+else runGameLoop(game);

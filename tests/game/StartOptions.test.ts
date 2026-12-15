@@ -4,11 +4,13 @@ import { loadSettings, saveSettings } from "../../src/ui/SavedSettings";
 
 describe("start options from the URL (C#: the command line)", () => {
   it("nothing given: a random seed, the normal start", () => {
-    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, shot: false, invertMouseY: undefined });
+    expect(parseStartOptions("")).toEqual({ seed: undefined, spawnAt: undefined, overhead: false, showMap: false, openDoors: false, openChests: false,
+      record: false, replay: undefined, soakSeconds: 0, shot: false, invertMouseY: undefined });
   });
   it("the golden-image views' flags", () => {
-    const o = parseStartOptions("?seed=42&spawnat=38.5,8.5,270&opendoors&overhead&map&shot");
-    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, shot: true, invertMouseY: undefined });
+    const o = parseStartOptions("?seed=42&spawnat=38.5,8.5,270&opendoors&openchests&overhead&map&shot");
+    expect(o).toEqual({ seed: 42, spawnAt: { x: 38.5, z: 8.5, facingDegrees: 270 }, overhead: true, showMap: true, openDoors: true, openChests: true,
+      record: false, replay: undefined, soakSeconds: 0, shot: true, invertMouseY: undefined });
   });
   it("facing is optional", () => {
     expect(parseStartOptions("?spawnat=3,4").spawnAt).toEqual({ x: 3, z: 4, facingDegrees: 0 });
@@ -18,6 +20,19 @@ describe("start options from the URL (C#: the command line)", () => {
     expect(parseStartOptions("?seed=1.5").seed).toBeUndefined();
     expect(parseStartOptions("?seed=99999999999").seed).toBeUndefined();
     expect(parseStartOptions("?spawnat=x,1").spawnAt).toBeUndefined();
+  });
+});
+
+describe("recording, replaying and soaking", () => {
+  it("a replay is a plain file name, never a path or another site", () => {
+    const names = ["seed42-chest", "seed42-chest.replay", "../secret", "https://example.com/x", "a/b", ""];
+    expect(names.map((n) => parseStartOptions(`?replay=${encodeURIComponent(n)}`).replay)).toEqual(["seed42-chest", "seed42-chest", undefined, undefined, undefined, undefined]);
+  });
+  it("soak takes whole seconds; anything else is normal play", () => {
+    expect(["60", "0", "-5", "1.5", "abc", ""].map((n) => parseStartOptions(`?soak=${n}`).soakSeconds)).toEqual([60, 0, 0, 0, 0, 0]);
+  });
+  it("record is a flag", () => {
+    expect(parseStartOptions("?record").record).toBe(true);
   });
 });
 

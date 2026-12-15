@@ -1,8 +1,10 @@
 import { DotNetRandom } from "../../../src/core/DotNetRandom";
-import { isOpen } from "../../../src/core/dungeon/CellType";
+import { CellType, isOpen } from "../../../src/core/dungeon/CellType";
+import { ChestSet } from "../../../src/core/dungeon/ChestSet";
 import { DoorSet } from "../../../src/core/dungeon/DoorSet";
 import type { DungeonGrid } from "../../../src/core/dungeon/DungeonGrid";
 import type { GridPoint } from "../../../src/core/dungeon/GridPoint";
+import { chestCell, crateCell } from "../../../src/core/dungeon/StartRoom";
 import { DoorLayout } from "../../../src/core/world/DoorLayout";
 import { Player } from "../../../src/core/world/Player";
 import { Tuning } from "../../../src/core/world/Tuning";
@@ -33,10 +35,36 @@ export function checkDoor(grid: DungeonGrid, cell: GridPoint): string[] {
   return problems;
 }
 
+/** The first room's crate stands on free floor, and not where the chest is. */
+export function checkStartCrate(grid: DungeonGrid): string[] {
+  const cell = crateCell(grid), chest = chestCell(grid);
+  if (!cell) return ["expected a crate in the first room, found none"];
+  const problems: string[] = [];
+  if (grid.at(cell) !== CellType.Floor) problems.push(`the crate at (${cell.x}, ${cell.y}) doesn't stand on floor`);
+  if (chest?.x === cell.x && chest.y === cell.y) problems.push("the crate and the chest share a cell");
+  return problems;
+}
+
+/** The first room's chest stands on free floor, and Space in front of it opens it, then closes it. */
+export function checkStartChest(grid: DungeonGrid): string[] {
+  const chests = ChestSet.inStartRoom(grid);
+  const [cell] = chests.chests;
+  if (!cell) return ["expected one chest in the first room, found none"];
+  const problems: string[] = [];
+  if (grid.at(cell) !== CellType.Floor) problems.push(`the chest at (${cell.x}, ${cell.y}) doesn't stand on floor`);
+  // Stand one cell west of it, facing east. (That's the cell north of the stairs, always inside the room.)
+  const player = new Player(grid, new DoorSet(grid), { x: cell.x - 0.5, z: cell.y + 0.5 }, Math.PI / 2, chests);
+  for (const [expected, open] of [["OpenedChest", true], ["ClosedChest", false]] as const) {
+    const result = player.act();
+    if (result !== expected || chests.isOpen(cell) !== open) problems.push(`Act at the chest gave ${result}, expected ${expected}`);
+  }
+  return problems;
+}
+
 /** Wanders randomly (turning, walking, opening doors) and checks we never end up inside rock. */
 export function checkRandomWalk(grid: DungeonGrid, seed: number, steps = 4000): string | undefined {
   const random = new DotNetRandom(seed);
-  const player = Player.startInFirstRoom(grid, new DoorSet(grid));
+  const player = Player.startInFirstRoom(grid, new DoorSet(grid), ChestSet.inStartRoom(grid));
   for (let step = 0; step < steps; step++) {
     if (random.nextMax(20) === 0) player.look(random.nextSingle() * 3 - 1.5, 0);
     if (random.nextMax(15) === 0) player.act();

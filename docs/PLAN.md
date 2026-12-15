@@ -1,14 +1,14 @@
 # MapWalkWeb plan
 
-**Current step: none. W0-W8 are on `main`, mirroring C# `0cd2f3d` (T3). Next: follow the C# game as it gains
-features.** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
+**Current step: none. W0-W10 mirror C# `be8bd41` (v-Props P2). Next: follow the C# game as it gains features.** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
 teaching writeup: `HOW-IT-WORKS.md` (one section per step); why three.js: `PORT-OPTIONS.md`.
 
 ## The series
 
 Each step is one episode of TheDevTalkShow's web game development series and ports one idea from the C# game.
 Done: W0 Hello, browser · W1 Randomness · W2 The generator · W3 Grid to walls · W4 Walking for real · W5 Feel ·
-W6 The pencil map · W7 Minimap and full map · W8 A proper browser game.
+W6 The pencil map · W7 Minimap and full map · W8 A proper browser game · W9 Let the computer play (C# T4-T6) ·
+W10 Props: the chest and the crate (C# P1, P1b, P2).
 
 **Every step ends with:** `npm run check` clean → Chris looks in the browser → `HOW-IT-WORKS.md` section with
 **Episode notes** → this file's marker moved → a line in `DECISIONS.md` with the C# commit mirrored → commit.
@@ -20,10 +20,15 @@ To show a branch: `git push --force-with-lease origin <branch>:pages`.
 
 - `npm run dev` (http://localhost:5173); `npm run preview` serves `dist/` (http only: `file://` blocks modules).
 - C# numbers: `src/MapWalk.Core/World/Tuning.cs` (feel) and `WorldUnits.cs` (sizes) in the C# repo.
-- When the C# game changes: `npm run fixtures` (needs the .NET SDK), then `npm run check`.
-- After a rendering change: `/golden.html` on the dev server compares the six C# golden images.
+- When the C# game changes: `npm run fixtures` (needs the .NET SDK), then `npm run check`. If its models change:
+  `npm run models`. If its pictures change: `npm run golden:images`.
+- After a rendering change: `/golden.html` on the dev server compares the eight C# golden images, then plays a replay.
+- Try a replay: `/?replay=seed42-chest`. Record one: `/?seed=42&record`. Measure: `/?seed=42&soak=60`.
+- What each test protects: `TESTS.md`. Before showing the game to someone: `qa/PLAYTEST-CHECKLIST.md`.
+- A hidden tab gets no frames: `golden.html` and replays only run while you can see them.
 - Mouse look and keys need the game in its own browser tab (frames refuse pointer lock).
 
 ## Ideas for later
 
-- (none yet)
+- Props, the rest (the C# game first): seeded placement, collision, a map symbol.
+- Other browsers and phones: nothing has been checked outside Chrome.

@@ -29,7 +29,7 @@ export class PointerLook {
       const locked = this.locked;
       this.dx = this.dy = 0;
       // Some browsers report one big jump in the first move after locking (where the cursor
-      // was). Skip it, as MapWalk's PlayerController skips its first frame (_mouseCentered).
+      // was). Skip it, as MapWalk's KeyboardMouseInput skips its first frame (_mouseCentered).
       this.skipNext = locked;
       this.onChange(locked);
     });

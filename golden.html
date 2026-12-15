@@ -16,13 +16,15 @@
     <h1>Golden images: this port next to the C# game</h1>
     <p>
       Each row draws one view with <code>&amp;shot</code> (1280 x 720, doors settled, no flicker) and compares it with the
-      C# game's approved picture in <code>../MapWalk/tests/MapWalk.Rendering.Tests/Approved</code>. Development only
-      (<code>npm run dev</code>): the dev server reads that folder.
+      C# game's approved picture. Development only (<code>npm run dev</code>), and <code>npm run golden:images</code> first:
+      it copies the pictures from the C# repository's main branch.
     </p>
     <table>
       <thead><tr><th>View</th><th>C# (golden)</th><th>This port</th><th>Difference x4</th><th>Result</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <h2>Smoke test: the game plays a replay</h2>
+    <p id="smoke">waiting for the pictures...</p>
     <script type="module" src="/src/debug/goldenPage.ts"></script>
   </body>
 </html>

@@ -96,8 +96,26 @@ body {
   align-items: center;
 }
 
-#settings button {
+#settings button,
+#report button {
   font: inherit;
   padding: 0.3em 0.9em;
   cursor: pointer;
+}
+
+/* The performance report after a soak run. */
+#report {
+  position: fixed;
+  inset: 15% auto auto 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  overflow: auto;
+  padding: 1em 1.5em;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 85%);
+}
+
+#report pre {
+  margin: 0 0 1em;
+  white-space: pre-wrap;
 }

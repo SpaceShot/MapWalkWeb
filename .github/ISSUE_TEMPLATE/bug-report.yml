@@ -1,0 +1,69 @@
+# GitHub issue form for MapWalkWeb bugs. The same fields, with explanations and a worked example, are in docs/qa/BUG-REPORT.md.
+name: Bug report
+description: Something in the browser version of MapWalk doesn't work or look right.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A good report lets someone see the bug on their own screen in under a minute. Guide and example: `docs/qa/BUG-REPORT.md`.
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence, what goes wrong and where.
+      placeholder: Player walks through a closed door from the north side
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and PC
+      description: "Browser and version, operating system, graphics card. The online version, or your own (which commit)?"
+      placeholder: Chrome 156, Windows 11, online version
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: "The address with the seed (bottom left in the game) and, if you can, the spot: &spawnat=X,Z,FACING."
+      placeholder: https://spaceshot.github.io/MapWalkWeb/?seed=42&spawnat=38.5,8.5,270
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1. Open the link and click to play
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: "What happens instead. A screenshot helps, and so does anything red in the console (F12). Attach a replay if you can: add &record to the address, reproduce it, press Esc, Save recording. (GitHub takes .txt files, so rename it to bug.replay.txt.)"
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options: [Every time, Sometimes, Once]
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Crash (freezes or goes black), Blocker (can't go on), Major (important, there's a way around), Minor, Cosmetic.
+      options: [Crash, Blocker, Major, Minor, Cosmetic]
+    validations:
+      required: true

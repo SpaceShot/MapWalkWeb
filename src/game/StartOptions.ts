@@ -8,8 +8,12 @@ export interface SpawnPoint { readonly x: number; readonly z: number; readonly f
  *   C# command line                          browser address
  *   dotnet run -- 42                         ?seed=42
  *   --spawnat 38.5 8.5 270                   &spawnat=38.5,8.5,270
- *   --overhead  --map  --opendoors           &overhead  &map  &opendoors
+ *   --overhead  --map                        &overhead  &map
+ *   --opendoors  --openchests                &opendoors  &openchests
  *   --shot file.png                          &shot   (one settled frame, for golden.html)
+ *   --record walk.replay                     &record   (the pause screen then has "Save recording")
+ *   --replay walk.replay                     ?replay=walk   (plays /replays/walk.replay from this site)
+ *   --soak 60                                &soak=60
  *   (settings screen only)                   &invert=0, &invert=1  (mouse Y for this visit)
  * ```
  * Pure: it takes the query string, so the tests can call it without a browser.
@@ -20,6 +24,13 @@ export interface StartOptions {
   readonly overhead: boolean;
   readonly showMap: boolean;
   readonly openDoors: boolean;
+  readonly openChests: boolean;
+  /** Keep every frame played, to save as a replay file. */
+  readonly record: boolean;
+  /** The name of a replay file in this site's `replays` folder, without ".replay". */
+  readonly replay: string | undefined;
+  /** Seconds a monkey plays flat out while every frame is timed; 0 = normal play. */
+  readonly soakSeconds: number;
   readonly shot: boolean;
   /**
    * Web only: mouse Y inverted (true) or not (false) for this visit, over the saved setting; undefined = not given.
@@ -47,9 +58,22 @@ export function parseStartOptions(query: string): StartOptions {
     overhead: params.has("overhead"),
     showMap: params.has("map"),
     openDoors: params.has("opendoors"),
+    openChests: params.has("openchests"),
+    record: params.has("record"),
+    replay: replayName(params.get("replay")),
+    soakSeconds: /^\d{1,5}$/.test(params.get("soak") ?? "") ? Number(params.get("soak")) : 0,
     shot: params.has("shot"),
     invertMouseY: onOff(params.get("invert")),
   };
+}
+
+/**
+ * Only a plain file name: letters, digits, - and _. The address can come from anyone, so it may pick one of this site's
+ * own replays, but not send the game to fetch something from somewhere else ("../", "https://...").
+ */
+function replayName(text: string | null): string | undefined {
+  const name = text?.trim().replace(/\.replay$/, "");
+  return name !== undefined && /^[\w-]+$/.test(name) ? name : undefined;
 }
 
 /** A yes/no option: present with no value, or 1/true/on/yes, is true; 0/false/off/no is false; anything else, undefined. */

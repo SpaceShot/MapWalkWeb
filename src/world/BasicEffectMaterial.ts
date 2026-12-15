@@ -1,4 +1,4 @@
-import { Color, ShaderMaterial, Vector3, type Texture } from "three";
+import { Color, DataTexture, ShaderMaterial, Vector3, type Texture } from "three";
 
 /**
  * MonoGame's BasicEffect, as a three.js ShaderMaterial: one texture, ambient light, one directional light (no
@@ -8,8 +8,8 @@ import { Color, ShaderMaterial, Vector3, type Texture } from "three";
  *
  * What BasicEffect computes, per pixel (PreferPerPixelLighting = true):
  * ```
- *   light  = ambient + diffuse * max(0, dot(normal, -lightDirection))     (DiffuseColor = white)
- *   colour = texture * light
+ *   light  = ambient + diffuse * max(0, dot(normal, -lightDirection))
+ *   colour = texture * DiffuseColor * light                               (white for the walls; a model part has its own)
  *   fog    = saturate((depth - fogStart) / (fogEnd - fogStart))           depth = distance in front of the camera
  *   result = lerp(colour, fogColor, fog)
  * ```
@@ -45,7 +45,8 @@ const vertexShader = /* glsl */ `
   varying float vDepth;
   void main() {
     vUv = uv;
-    // World-space normal. Our meshes are only rotated (around Y) and moved, never scaled, so mat3(modelMatrix) will do.
+    // World-space normal. Our meshes are only rotated, moved and scaled evenly, so mat3(modelMatrix) will do (the
+    // fragment shader makes it 1 long again).
     vNormal = mat3(modelMatrix) * normal;
     vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
     vDepth = -viewPosition.z; // three's camera looks down -Z: distance in front of the camera
@@ -55,6 +56,7 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform sampler2D map;
+  uniform vec3 diffuseColor;
   uniform vec3 ambient;
   uniform vec3 lightColor;
   uniform vec3 lightDirection;
@@ -67,16 +69,20 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec4 texel = texture2D(map, vUv);
     float facing = max(0.0, dot(normalize(vNormal), -lightDirection));
-    vec3 colour = texel.rgb * (ambient + lightColor * facing);
+    vec3 colour = texel.rgb * diffuseColor * (ambient + lightColor * facing);
     float fog = clamp((vDepth - fogStart) / (fogEnd - fogStart), 0.0, 1.0);
     gl_FragColor = vec4(mix(colour, fogColor, fog), 1.0);
   }
 `;
 
-/** One material per texture, all sharing `shared` (the light and fog settings). */
-export function createBasicEffectMaterial(texture: Texture, shared: BasicEffectUniforms): ShaderMaterial {
+/** Parts without a picture use plain white, so the same shader serves both. (C#: `TextureEnabled = false`.) */
+const white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+white.needsUpdate = true;
+
+/** One material per texture and colour, all sharing `shared` (the light and fog settings). */
+export function createBasicEffectMaterial(texture: Texture | null, shared: BasicEffectUniforms, diffuseColor = new Color(1, 1, 1)): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...shared, map: { value: texture } },
+    uniforms: { ...shared, map: { value: texture ?? white }, diffuseColor: { value: diffuseColor } },
     vertexShader,
     fragmentShader,
   });

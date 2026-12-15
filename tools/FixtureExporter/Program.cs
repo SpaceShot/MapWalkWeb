@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MapWalk.Dungeon;
+using MapWalk.Replays;
 using MapWalk.World;
 using Microsoft.Xna.Framework;
 
@@ -93,8 +94,47 @@ var edges = new List<float[]>();
 for (int i = 0; i < 4; i++) edges.Add((float[])tornEdge.Invoke(null, [scrapRandom, 200])!);
 Write("torn-edges-200.json", JsonSerializer.Serialize(edges.Select(e => e.Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture))), json));
 
+// ---- W9: replays (T4). A seeded "monkey" plays 1,200 frames in 200 dungeons ----------------------
+// The port must press the same random keys, walk the same path (to the last bit) and write the same file.
+var walks = new StringBuilder();
+for (int seed = 1; seed <= 200; seed++)
+{
+    var grid = new DungeonGenerator(seed).Generate();
+    var doors = new DoorSet(grid);
+    var chests = ChestSet.InStartRoom(grid);
+    var player = Player.StartInFirstRoom(grid, doors, chests);
+    var recording = Replay.StartRecording(grid, player, doors, chests);
+    var input = new RecordingInput(new RandomInput(seed, 1200), recording);
+    while (!input.IsFinished) player.Apply(input.NextFrame(), Replay.StepSeconds);
+    recording.End = ReplayState.Of(player, doors, chests);
+    using var text = new StringWriter { NewLine = "\n" };
+    ReplayFile.Write(recording, text);
+    string file = text.ToString();
+    walks.Append(CultureInfo.InvariantCulture, $"seed {seed} sha256 {Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(file)))} {ReplayFile.EndLine(recording.End)}\n");
+    if (seed == 1) Write("monkey-1.replay", file);
+}
+Write("monkey-walks.txt", walks.ToString());
+
+// Floats as .NET writes them: 2,000 random bit patterns, and 500 everyday sizes. "bits text" per line.
+var floatRandom = new Random(9);
+Write("floats.txt", string.Concat(Enumerable.Range(0, 2500).Select(i =>
+{
+    float value = i < 2000 ? BitConverter.Int32BitsToSingle(floatRandom.Next(int.MinValue, int.MaxValue))
+        : (floatRandom.NextSingle() - 0.5f) * MathF.Pow(10, i % 14 - 7);
+    return float.IsFinite(value) ? $"{BitConverter.SingleToUInt32Bits(value)} {value.ToString(CultureInfo.InvariantCulture)}\n" : "";
+})));
+
+// ---- W10: the first room's chest and crate -------------------------------------------------------
+Write("start-props.txt", string.Concat(Enumerable.Range(1, 500).Select(seed =>
+{
+    var grid = new DungeonGenerator(seed).Generate();
+    return $"{seed} chest {Cell(StartRoom.ChestCell(grid))} crate {Cell(StartRoom.CrateCell(grid))}\n";
+})));
+
 Console.WriteLine($"Fixtures written to {Path.GetFullPath(outDir)}");
 return 0;
+
+static string Cell(GridPoint? cell) => cell is { } c ? $"{c.X},{c.Y}" : "none";
 
 string Rooms(DungeonGrid grid) => string.Join(" ", grid.Rooms.Select(r => $"{r.Number}:{r.X},{r.Y},{r.Width}x{r.Height}"));
 

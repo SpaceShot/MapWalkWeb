@@ -81,8 +81,8 @@ export class DoorLayout {
   }
 
   private box(along0: number, across0: number, along1: number, across1: number): Box2 {
-    const a = this.toWorld(along0, 0, across0), b = this.toWorld(along1, 0, across1);
-    return boxFromCorners(a.x, a.z, b.x, b.z);
+    const a = this.toWorld(f(along0), 0, f(across0)), b = this.toWorld(f(along1), 0, f(across1));
+    return boxFromCorners(f(a.x), f(a.z), f(b.x), f(b.z)); // collision in float, like C# (replays depend on it)
   }
 
   // ---- Movement (for drawing) ----
@@ -118,8 +118,20 @@ export class DoorLayout {
 
   // ---- Collision ----
 
-  /** Solid rectangles for this door, given whether it is (logically) open. */
-  blockers(open: boolean): Box2[] {
+  private openBlockers: readonly Box2[] | undefined;
+  private closedBlockers: readonly Box2[] | undefined;
+
+  /**
+   * Adds this door's solid rectangles, given whether it is (logically) open, to `into`: a list the caller reuses
+   * every frame (C#: `AddBlockers`). A C# Box2 is a struct, so making one costs nothing; here every `{ ... }` is an
+   * object for the garbage collector. A door's boxes never change, so each set is made once and kept.
+   */
+  addBlockers(open: boolean, into: Box2[]): void {
+    const boxes = open ? (this.openBlockers ??= this.blockers(true)) : (this.closedBlockers ??= this.blockers(false));
+    for (const b of boxes) into.push(b);
+  }
+
+  private blockers(open: boolean): Box2[] {
     const half = 0.05;
     if (this.secret) return open ? [] : [this.box(this.slabFront, 0, this.slabBack, 1)];
 
@@ -147,6 +159,8 @@ export class DoorLayout {
     return this.secret ? Math.min(this.slabFront, this.slabBack) : 0.5 - 0.05;
   }
 }
+
+const f = Math.fround;
 
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));

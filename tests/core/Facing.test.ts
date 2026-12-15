@@ -35,10 +35,10 @@ describe("Facing", () => {
 
   it("wrapAngle keeps angles in (-PI, PI] like MonoGame's MathHelper.WrapAngle", () => {
     expect(wrapAngle(0)).toBe(0);
-    expect(wrapAngle(3 * Math.PI)).toBeCloseTo(Math.PI, 9);
-    expect(wrapAngle(-Math.PI)).toBeCloseTo(Math.PI, 9);
-    expect(wrapAngle(toRadians(270))).toBeCloseTo(toRadians(-90), 9);
-    expect(wrapAngle(toRadians(-450))).toBeCloseTo(toRadians(-90), 9);
+    expect(wrapAngle(3 * Math.PI)).toBeCloseTo(Math.PI, 6);
+    expect(wrapAngle(-Math.PI)).toBeCloseTo(Math.PI, 6);
+    expect(wrapAngle(toRadians(270))).toBeCloseTo(toRadians(-90), 6);
+    expect(wrapAngle(toRadians(-450))).toBeCloseTo(toRadians(-90), 6);
   });
 
   it("clamp", () => {

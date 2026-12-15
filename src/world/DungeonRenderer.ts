@@ -1,16 +1,12 @@
-import { Color, Mesh, Scene, type BufferGeometry, type ShaderMaterial } from "three";
+import { Mesh, Scene, type BufferGeometry, type ShaderMaterial } from "three";
 import type { DungeonGrid } from "../core/dungeon/DungeonGrid";
 import { pointKey } from "../core/dungeon/GridPoint";
 import type { GridPoint } from "../core/dungeon/GridPoint";
 import { DoorLayout } from "../core/world/DoorLayout";
-import { createBasicEffectMaterial, createBasicEffectUniforms } from "./BasicEffectMaterial";
+import { createBasicEffectMaterial } from "./BasicEffectMaterial";
+import { createDungeonLighting, updateDungeonLighting } from "./DungeonLighting";
 import { buildDoorPanel, buildDungeonMeshes } from "./DungeonMeshBuilder";
 import { createDungeonTextures } from "./DungeonTextures";
-
-// Light and fog, from the C# DungeonRenderer. Colours are 0..1 numbers, used as they are (no colour management).
-export const FogColor = new Color(6 / 255, 5 / 255, 4 / 255); // near-black: the torchlight fades into darkness
-const Ambient = new Color(0.38, 0.34, 0.30);
-const Diffuse = new Color(0.75, 0.62, 0.45); // warm, torch-like
 
 /**
  * The 3D dungeon: a three.js Scene holding the dungeon's meshes and one Mesh per door. C#: `DungeonRenderer.cs`.
@@ -21,7 +17,8 @@ const Diffuse = new Color(0.75, 0.62, 0.45); // warm, torch-like
  */
 export class DungeonRenderer {
   readonly scene = new Scene();
-  private readonly uniforms = createBasicEffectUniforms();
+  /** The light and fog settings, shared with every material that should stand in the same light (walls, props). */
+  readonly lighting = createDungeonLighting();
   private readonly materials: { wall: ShaderMaterial; floor: ShaderMaterial; ceiling: ShaderMaterial; door: ShaderMaterial };
   private readonly doorPanel: BufferGeometry;
   private dungeonObjects: Mesh[] = [];
@@ -29,12 +26,9 @@ export class DungeonRenderer {
 
   constructor() {
     const textures = createDungeonTextures();
-    const m = (t: typeof textures.wall): ShaderMaterial => createBasicEffectMaterial(t, this.uniforms);
+    const m = (t: typeof textures.wall): ShaderMaterial => createBasicEffectMaterial(t, this.lighting);
     this.materials = { wall: m(textures.wall), floor: m(textures.floor), ceiling: m(textures.ceiling), door: m(textures.door) };
     this.doorPanel = buildDoorPanel();
-    // One light, from above and slightly to the side, so walls facing different ways get different brightness.
-    this.uniforms.lightDirection.value.set(-0.5, -0.8, -0.35).normalize();
-    this.uniforms.fogColor.value.copy(FogColor);
   }
 
   /** Rebuilds the geometry for a new dungeon. C#: `Load(grid, doors)`. */
@@ -75,10 +69,7 @@ export class DungeonRenderer {
    * @param brightness torch flicker, about 1.0: scales the lights and how far you can see
    */
   update(fogStart: number, fogEnd: number, openness: (cell: GridPoint) => number, brightness = 1): void {
-    this.uniforms.ambient.value.copy(Ambient).multiplyScalar(brightness);
-    this.uniforms.lightColor.value.copy(Diffuse).multiplyScalar(brightness);
-    this.uniforms.fogStart.value = fogStart;
-    this.uniforms.fogEnd.value = fogEnd * brightness; // a brighter flare reaches a little further
+    updateDungeonLighting(this.lighting, fogStart, fogEnd, brightness);
     for (const { layout, mesh } of this.doors) {
       const pose = layout.pose(openness(layout.cell));
       mesh.rotation.y = pose.rotationY;

@@ -19,7 +19,12 @@
  * (whose `.Y` held the world's Z, a classic source of confusion; here the name says Z).
  *
  * C# reference: `Player.Forward`, `Player.Right`, `Player.Look` and `FirstPersonCamera.Update`.
+ *
+ * The C# player does its sums in `float`. Since step W9 (replays) the port must too, or a recording made in one game
+ * would slowly drift in the other, so what the player uses here is rounded to a float with `Math.fround`.
  */
+const f = Math.fround;
+const Pi = f(Math.PI), TwoPi = f(2 * Math.PI); // MonoGame's MathHelper.Pi and TwoPi are floats
 
 /** A point or direction on the floor: world X and world Z. */
 export interface FloorVector {
@@ -36,12 +41,12 @@ export interface Vector3Like {
 
 /** Unit vector on the floor for "straight ahead". yaw 0 -> (0, -1) north; yaw 90 deg -> (1, 0) east. */
 export function forward(yaw: number): FloorVector {
-  return { x: Math.sin(yaw), z: -Math.cos(yaw) };
+  return { x: f(Math.sin(yaw)), z: f(-Math.cos(yaw)) };
 }
 
 /** Unit vector on the floor for "to my right". yaw 0 -> (1, 0) east. */
 export function right(yaw: number): FloorVector {
-  return { x: Math.cos(yaw), z: Math.sin(yaw) };
+  return { x: f(Math.cos(yaw)), z: f(Math.sin(yaw)) };
 }
 
 /**
@@ -57,14 +62,15 @@ export function lookDirection(yaw: number, pitch: number): Vector3Like {
 }
 
 /**
- * Keeps an angle in -PI..PI so it never grows without limit (MonoGame's `MathHelper.WrapAngle`).
+ * Keeps an angle in -PI..PI so it never grows without limit (MonoGame's `MathHelper.WrapAngle`, float for float).
  * Like WrapAngle, exactly -PI becomes PI.
  */
 export function wrapAngle(angle: number): number {
-  const twoPi = 2 * Math.PI;
-  let a = angle % twoPi; // JavaScript's % keeps the sign of the left side, like C#'s
-  if (a <= -Math.PI) a += twoPi;
-  else if (a > Math.PI) a -= twoPi;
+  let a = f(angle);
+  if (a > -Pi && a <= Pi) return a;
+  a = f(a % TwoPi); // JavaScript's % keeps the sign of the left side, like C#'s
+  if (a <= -Pi) return f(a + TwoPi);
+  if (a > Pi) return f(a - TwoPi);
   return a;
 }
 

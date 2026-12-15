@@ -3,7 +3,7 @@
  * C#: `tests/MapWalk.Rendering.Tests/GoldenImageTests.cs`. Each view runs the real game in a hidden 1280 x 720
  * <iframe> with `&shot`; when the game says the frame is ready, its two canvases (3D + HUD) are combined and diffed.
  */
-const Approved = "/@fs/C:/Source/Games/MapWalk/tests/MapWalk.Rendering.Tests/Approved";
+const Approved = "/tools/.csharp/golden/tests/MapWalk.Rendering.Tests/Approved"; // put there by `npm run golden:images`;
 const views: [name: string, query: string][] = [
   ["Start", "seed=42"],
   ["Door_Closed", "seed=42&spawnat=40.5,8.5,90"],
@@ -11,6 +11,8 @@ const views: [name: string, query: string][] = [
   ["SecretDoor_Open", "seed=42&spawnat=38.5,8.5,270&opendoors"],
   ["Overhead_DoorsOpen", "seed=42&overhead&opendoors"],
   ["FullMap", "seed=42&map"],
+  ["Chest_Open", "seed=42&spawnat=49.3,2.5,90&openchests"],
+  ["Crate", "seed=42&spawnat=49.3,4.5,90"],
 ];
 const W = 1280, H = 720;
 
@@ -23,20 +25,26 @@ function canvas(width = W, height = H): [HTMLCanvasElement, CanvasRenderingConte
   return [c, ctx];
 }
 
-async function shoot(query: string): Promise<HTMLCanvasElement> {
+/** Runs the game in a hidden <iframe> until it writes `data-<signal>` on its body (or 30 s pass). */
+async function runGame(query: string, signal: "shot" | "replay"): Promise<{ frame: HTMLIFrameElement; doc: Document }> {
   const frame = document.createElement("iframe");
-  frame.src = `./?${query}&shot`;
+  frame.src = `./?${query}`;
   document.body.append(frame);
   const doc = await new Promise<Document>((resolve, reject) => {
     const started = performance.now();
     const poll = (): void => {
-      const d = frame.contentDocument;
-      if (d?.body.dataset.shot === "ready") resolve(d);
-      else if (performance.now() - started > 15000) reject(new Error("the game didn't draw a frame"));
+      const d = frame.contentDocument; // no body yet while the page is loading
+      if ((d?.body as HTMLElement | null | undefined)?.dataset[signal] !== undefined && d) resolve(d);
+      else if (performance.now() - started > 30_000) reject(new Error(`the game never said it was done (${signal})`));
       else setTimeout(poll, 100);
     };
     poll();
   });
+  return { frame, doc };
+}
+
+async function shoot(query: string): Promise<HTMLCanvasElement> {
+  const { frame, doc } = await runGame(`${query}&shot`, "shot");
   const [result, ctx] = canvas();
   for (const id of ["game", "hud"]) {
     // Not "instanceof HTMLCanvasElement": the iframe is another window, with its own copy of every class,
@@ -89,6 +97,21 @@ for (const [name, query] of views) {
     if (cells[4]) cells[4].innerHTML = `<span class="${good ? "good" : "bad"}">${(close * 100).toFixed(1)}% of pixels within 8/255<br>mean difference ${mean.toFixed(2)}/255</span>`;
   } catch (e) {
     if (cells[4]) cells[4].textContent = String(e);
+  }
+}
+
+// The smoke test: the real game, loop, renderer and all, plays a recording and must end where it was made.
+// C#: `SmokeTests.cs`, which starts MapWalk.exe with --replay and looks at the exit code.
+const smoke = document.getElementById("smoke");
+if (smoke) {
+  try {
+    const { frame, doc } = await runGame("replay=seed42-secret-door", "replay");
+    smoke.textContent = doc.getElementById("status")?.textContent ?? "";
+    smoke.className = doc.body.dataset.replay === "ok" ? "good" : "bad";
+    frame.remove();
+  } catch (e) {
+    smoke.textContent = String(e);
+    smoke.className = "bad";
   }
 }
 

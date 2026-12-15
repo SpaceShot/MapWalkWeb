@@ -10,8 +10,9 @@ export function box(minX: number, minZ: number, maxX: number, maxZ: number): Box
   return { minX, minZ, maxX, maxZ };
 }
 
+/** Rounded to floats, like the C# one: replays depend on every last bit of the collision maths (step W9). */
 export function boxAround(x: number, z: number, halfSize: number): Box2 {
-  return box(x - halfSize, z - halfSize, x + halfSize, z + halfSize);
+  return box(Math.fround(x - halfSize), Math.fround(z - halfSize), Math.fround(x + halfSize), Math.fround(z + halfSize));
 }
 
 export function boxFromCorners(x0: number, z0: number, x1: number, z1: number): Box2 {

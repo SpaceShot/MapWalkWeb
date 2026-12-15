@@ -11,8 +11,7 @@ export default defineConfig({
     // Pages: the game, plus debug aids: grid.html (the dungeon as text), map.html (the pencil map).
     rolldownOptions: { input: { main: "index.html", grid: "grid.html", map: "map.html" } },
   },
-  // golden.html (dev only) reads the C# game's approved golden images, to compare pictures with the reference.
-  server: { fs: { allow: [".", "../MapWalk/tests/MapWalk.Rendering.Tests/Approved"] } },
+  assetsInclude: ["**/*.glb"], // lets a test import a 3D model's bytes (the game itself fetches them from public/)
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node", // tests run without a browser: only src/core and plain maths may be tested here

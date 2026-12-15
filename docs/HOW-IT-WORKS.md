@@ -18,6 +18,8 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 7. Step W6: The pencil map
 8. Step W7: Minimap and full map
 9. Step W8: A proper browser game
+10. Step W9: Let the computer play (recording, replays, budgets, QA)
+11. Step W10: Props, the chest and the crate
 
 ---
 
@@ -50,7 +52,7 @@ The **layout mirrors the C# repo**, so a file here can be read next to its C# or
  src/core/    game state and rules     <-> src/MapWalk.Core/   (no DOM, no WebGL: tested in Node)
  src/game/    loop, input, the game    <-> Program.cs, Game1.cs
  src/world/   the 3D scene             <-> src/MapWalk/World/
- src/map/     the pencil map (later)   <-> src/MapWalk/Map/
+ src/map/     the pencil map           <-> src/MapWalk/Map/
  src/ui/      settings, HUD            <-> src/MapWalk/UI/
  tests/       Vitest                   <-> tests/MapWalk.Tests/
 ```
@@ -585,6 +587,7 @@ Space. Seed 42's secret door is in the west wall of room 3 (see `grid.html?seed=
  src/core/world/Player.ts         position, facing, Move (collision), Act    C# World/Player.cs
  src/core/world/DungeonReport.ts  the --describe report                      C# World/DungeonReport.cs
  src/game/PlayerController.ts     keys + mouse -> Player commands            C# UI/PlayerController.cs
+                                  (since W9: KeyboardMouseInput.ts, in both games; see 10.1)
 ```
 
 Three layers, as in the C# game: **state** (`DoorSet`: is the door open?), **rules** (`Player.act` toggles it,
@@ -596,9 +599,10 @@ Space; the swing is only drawing.
 
 `Player.move` moves along X, pushes out of anything it now overlaps, then does the same along Z. Because each
 push is along one axis, walking diagonally into a wall keeps the sideways part: you slide. The C# HOW-IT-WORKS
-explains it with diagrams; the port is line for line. One difference: C# does it in `float`, JavaScript in
-`double`. That changes positions in the 7th decimal place, which no one can see and no rule depends on, so
-unlike the generator, the player doesn't need `Math.fround`.
+explains it with diagrams; the port is line for line. One difference at this step: C# does it in `float`, JavaScript
+in `double`. That changes positions in the 7th decimal place, which no one can see and no rule depends on, so
+unlike the generator, the player doesn't need `Math.fround`. (That changed in step W9: a *replay* does depend on it, see
+10.3.)
 
 ### 5.3 What a C# developer notices
 
@@ -915,3 +919,338 @@ turns "looks the same to me" into a number.
 2. Change a setting, close the tab, come back: still set. Show it in the dev tools' Application tab.
 3. Switch tabs mid-walk: the game waits.
 4. `golden.html`, then break something on purpose (the fog colour) and watch the numbers.
+
+---
+
+## 10. Step W9: Let the computer play (recording, replays, budgets, QA)
+
+**Goal:** what the C# game learned in its testing milestone (steps T4 to T6). Any walk can be saved to a small text
+file and played back exactly, **in either game**: a file recorded in the browser plays in the C# one, and the other
+way round. A monkey plays while we measure every frame. And there's a checklist for what only a person can judge.
+
+The C# guide's section 10 explains the ideas (timesteps, determinism, p99, smoke tests). This section is about what a
+browser changes.
+
+### 10.1 Input as data (`src/core/world/PlayerInput.ts`, `src/core/replays/`)
+
+Until now `PlayerController` read the keys and moved the player. Now there's a seam between *what the player wants* and
+*doing it*:
+
+```
+  KeyboardMouseInput (src/game) ─┐                        only this class knows about keys
+  ReplayInput        (src/core) ─┼─► PlayerInput ─► player.apply(input, seconds)
+  RandomInput        (src/core) ─┘   plain numbers        turn, walk with collision, press Space
+            ▲
+  RecordingInput wraps any of them and keeps a copy of every frame
+```
+
+| C# | Here | Difference |
+|---|---|---|
+| `record struct PlayerInput(...)` | `interface PlayerInput { readonly ... }` | no value equality in JavaScript: `sameInput(a, b)` compares the fields |
+| `interface IInputSource` | `interface InputSource` | a TypeScript interface is only a *shape*: any object with `nextFrame` and `isFinished` fits |
+| `_player.Apply(_input.NextFrame(), seconds)` | `player.apply(session.input.nextFrame(), seconds)` | `Session` (in `src/game`) says who is playing and on which clock |
+
+The frame records **intent, not keys**: forward = 1, not "W is down". So a replay still works after someone changes the
+mouse speed, and it doesn't matter that one game read the mouse with `Mouse.GetState` and the other with Pointer Lock.
+
+### 10.2 A clock that ticks the same everywhere (`src/game/FixedTimestep.ts`)
+
+MonoGame runs `Update` 60 times a second whatever the monitor does (`IsFixedTimeStep = true`, its default). A browser
+has no such setting: `requestAnimationFrame` calls once per screen refresh, so 60, 144 or 165 times a second. Same
+keys, different step sizes, different path. The C# guide measured two one-minute walks that ended 10 cells apart.
+
+So recording and replaying use an **accumulator**: save up real time, and spend it in whole steps of 1/60 s.
+
+```
+   144 Hz screen:  |  7 ms |  7 ms |  7 ms |  7 ms |  7 ms |
+   saved up:          7      14      21->4    11     18->1
+   updates:           0       0       1       0       1
+```
+
+Normal play still uses however long the frame took, because it's smoother on a fast monitor. That's a real difference
+from the C# game, and a common choice: variable for feel, fixed for anything that must repeat.
+
+### 10.3 The same floats as C# (`Math.fround`)
+
+Step W4 did the player's sums in JavaScript's ordinary numbers (64-bit `double`), because no rule depended on the last
+digits. A replay does. C# uses 32-bit `float`, and rounds after **every** operation. `Math.fround(x)` does that
+rounding, so `f(f(a * b) * c)` is C#'s `a * b * c`:
+
+```ts
+const f = Math.fround;
+this.move({ x: f(f(f(x * perLength) * speed) * s), z: ... });   // C#: direction * speed * seconds
+```
+
+It isn't pretty, and it's only needed where the numbers must agree to the last bit. Is it worth it? The proof is the
+test: a monkey walks 20 seconds in each of **200 dungeons**, in C# and here, and all 200 replay files come out the same
+text, byte for byte. (`tools/FixtureExporter` runs the C# monkey and stores a hash of each file.)
+
+**Writing a float as text** has its own trap. .NET writes the shortest text that reads back as the same *float*;
+JavaScript writes the shortest for a *double*:
+
+```
+   C#:          4.712389f.ToString()              "4.712389"
+   JavaScript:  String(Math.fround(4.712389))     "4.71238899230957"
+```
+
+Both read back fine, but the files wouldn't match. `FloatText.ts` finds the fewest digits that still round to the same
+float. Two details came from comparing with .NET on a list of awkward numbers: it switches to `1E-05` style for very
+small ones, and it settles ties on the even digit where JavaScript rounds up.
+
+### 10.4 The replay file (`src/core/replays/ReplayFile.ts`)
+
+Plain text: you can read it, compare two, or write one by hand. This is `public/replays/seed42-secret-door.replay`,
+the smoke test's replay, which was written by hand:
+
+```
+mapwalk-replay 1
+seed 42
+start 38.5 8.5 4.712389 0          # room 3, facing west toward the wall at x = 37
+frame 60  1 0 0 0 0 0 0            # walk forward for 1 s: stops against the wall
+frame 1   0 0 0 0 0 0 1            # press Space: the "wall" is a secret door
+frame 60  0 0 0 0 0 0 0            # stand still for 1 s while it slides aside
+frame 180 1 0 0 0 0 0 0            # walk forward for 3 s, through the doorway and down the corridor
+end 30.600063 8.5 -1.5707965 0 36,8
+```
+
+- `start` and `end` are `x z yaw pitch`, then the open doors as `x,y` and the open chests as `chest:x,y`.
+- `frame` is `repeat forward strafe turn look-yaw look-pitch run act`. Identical frames in a row are written once with a
+  count, so a minute of standing still is one line, not 3,600.
+- `end` is where the player must finish, within 0.001. JavaScript doesn't promise that `Math.sin` gives the same last
+  digit in every browser, just as .NET doesn't promise it on every CPU. A real drift is far bigger.
+
+### 10.5 Recording and replaying in a page
+
+The C# game does this from the command line and quits at the end. A page has no files and can't quit:
+
+| C# | In the browser |
+|---|---|
+| `42 --record walk.replay`, then close the game | `/?seed=42&record`, play, Esc, **Save recording**: a download |
+| `--replay walk.replay` | Pause screen, **Open a replay file...**: a file picker, and we may read just that one file |
+| `--replay tests/.../seed42-chest.replay` | `/?replay=seed42-chest`: a file from this site's `public/replays/`, so you can **send someone a link to a walk** |
+| `--checkreplay` (no window) | `npm test`: it checks every file in `public/replays/` |
+| exit code 0 or 1 | the verdict bottom left, and `data-replay="ok"` on the page's `<body>` for `golden.html` |
+
+Two things to notice:
+
+- **`?replay=` takes a name, never a path.** An address can come from anyone. `replayName` allows letters, digits, `-`
+  and `_`, so a link can pick one of our files but can't make the game fetch something else. Treat a URL like any input
+  from outside.
+- **Folders.** Files in `public/` are copied to the site as they are, like `CopyToOutputDirectory`. Vite doesn't touch
+  them.
+
+While recording or replaying, R does nothing (a replay is about one dungeon), and the map (M) pauses. The pause screen
+pauses a recording too.
+
+### 10.6 The smoke test
+
+`golden.html` ends with one: it runs the real game in an `<iframe>` with `?replay=seed42-secret-door` and waits for the
+verdict. Loop, WebGL, models, replay: if that line is green, the build is worth a person's time. Studios call it a build
+verification test.
+
+### 10.7 How fast is fast enough? (`&soak=60`)
+
+At 60 frames a second everything must fit in **16.6 ms**. The budget is on the 99th percentile, because one slow frame
+a second disappears in an average and is exactly what a player notices. `/?seed=42&soak=60` lets a monkey play for a
+minute and shows a report:
+
+```
+ Frames measured:   4876 (after the warm-up)
+ Frame time:        average 0.98 ms (1020 fps), p95 1.10 ms, p99 1.30 ms, max 5.90 ms
+ Budget: p99 frame time <= 16.67 ms
+ Verdict: WITHIN BUDGET                          (a 5 second run, December 2026)
+```
+
+Measuring that in a browser took three tricks:
+
+| Problem | C# | Browser |
+|---|---|---|
+| Frames wait for the screen, so every one "takes" 16.6 ms | vsync off | `requestAnimationFrame` always waits, so don't use it: post yourself a message (`runFlatOut`) and the browser calls straight back |
+| The GPU works later than the CPU | `Present` waits when it's behind | WebGL only *queues* work. Reading one pixel back (`gl.readPixels`) makes it finish inside the measured time |
+| The first frames are slow | the JIT compiles methods | the same: V8 starts by interpreting JavaScript and compiles what runs often. Skip 2 seconds |
+
+One more: in a **hidden tab** `requestAnimationFrame` isn't called at all. If a page seems frozen while you look at
+something else, that's why.
+
+### 10.8 Garbage, and why the budget isn't zero
+
+The C# game allocates **0 bytes** a frame while playing, and a test keeps it there. Here that isn't possible without
+giving up readable code: JavaScript has no structs, so every `{ x, z }` is an object on the heap. So the aim is *little*
+garbage, not none. A browser doesn't tell a page how much it allocates, but Node runs the same engine as Chrome and does
+(`v8.getHeapStatistics()`), so a test can measure the game logic:
+
+| Seed 42, bytes a frame | Game logic |
+|---|---|
+| Before this step | 6,098 |
+| Collision looks cells up by number, not by text | 2,651 |
+| Rock boxes made once and kept; the body's box made again only when it moves | **1,385** |
+
+The first fix is the interesting one. JavaScript compares objects by reference, so `Map` and `Set` can't find
+`{ x: 3, y: 4 }` by its values, and the usual answer is a text key, `"3,4"` (step W2's `pointKey`). Fine while
+generating. But the collision check looks up about 50 cells a frame, and that was 50 new strings. `cellKey` packs the
+cell into one number instead, `y * 65536 + x`, and numbers cost nothing. (In C# a `record struct` is a value: no key
+needed.)
+
+The test's budget is 4 KB, with room for other versions of the engine. Put the strings back and it fails at 4.8 KB.
+
+### 10.9 Humans still matter
+
+- **[TESTS.md](TESTS.md)** lists every test and the promise it keeps, and what happened when we broke the game on
+  purpose. It's the fastest way into the test suite.
+- **[qa/PLAYTEST-CHECKLIST.md](qa/PLAYTEST-CHECKLIST.md)**: what no assert can answer. Does the mouse feel right?
+- **[qa/BUG-REPORT.md](qa/BUG-REPORT.md)** and an issue form on GitHub. In a browser the perfect repro is a **link**.
+
+### 10.10 Episode notes
+
+**Title idea:** "Let the computer play: one replay, two engines."
+
+**Before:** tests called game code directly; nothing played the game; "it feels fast". **After:** walks saved as small
+text files that play back exactly in both games, a monkey in 200 dungeons on every test run, a frame budget, and a
+smoke test.
+
+**The lessons:**
+1. *The timestep is part of the input.* A browser gives you the monitor's rate; cut it into equal steps yourself.
+2. *Two languages can agree to the last bit*, if you know where they round. The fixture tells you when they don't.
+3. *Record intent, not keys.* That's why the file crosses from one engine to the other.
+4. *Garbage is quieter than you think.* Innocent text keys were more than half of it.
+
+**Industry parallel:** strategy games send only the players' commands and trust every PC to simulate the same
+(deterministic lockstep); browser versions of them meet exactly this float problem. **Business parallel:** record and
+replay of HTTP traffic, event sourcing, p99 latency targets.
+
+**Show running order (suggestion):**
+1. Open `/?replay=seed42-chest`: the game plays itself. Then open the file in an editor and read it together.
+2. `/?seed=42&record`: walk to a door, Esc, Save recording. Play the same file in the **C# game** with `--replay`.
+3. In `Player.ts` change `const f = Math.fround;` to `const f = (x: number) => x;` and run `npm test`: the 200 walks
+   stop matching. Undo.
+4. `/?seed=42&soak=10`: the report. Explain p99, and why we can't use `requestAnimationFrame` here.
+5. Make `cellKey` return text again and watch the garbage test fail.
+
+---
+
+## 11. Step W10: Props, the chest and the crate
+
+**Goal:** the first real art: a treasure chest that Space opens and closes, and a wooden crate with a picture on it,
+on either side of the stairs where you start. It mirrors the C# steps P1, P1b and P2.
+
+### 11.1 From an artist's file to the screen: who converts it?
+
+Artists' tools save files that are easy to edit; a game wants files that are fast to load. MonoGame converts at build
+time and calls it the content pipeline. The web has no pipeline of its own, but it has a **standard format** that's
+already fast to load: **glTF**, often called "the JPEG of 3D". A `.glb` is glTF in one file: a little JSON that
+describes the scene, then the vertices as raw bytes that go straight to the graphics card, then any pictures.
+
+```
+              BUILD TIME                                          RUN TIME
+  C#    Crate.fbx ─► FbxImporter ─► ModelProcessor ─► Crate.xnb ─► Content.Load<Model>("Models/Crate")
+                                          │
+  web                                     └─► GlbWriter ─► Crate.glb ─► GLTFLoader.loadAsync("models/props/Crate.glb")
+              (tools/PropExporter, npm run models)
+```
+
+**Why not load the FBX?** three.js has an `FBXLoader`, but then every player would download the converter along with the
+model, and a second program would be reading the file its own way. `tools/PropExporter` runs **MonoGame's own importer
+and processor** on the C# game's files and writes down what came out. So both games draw the same triangles. Blender can
+also export `.glb` directly, and for a web-only game that's what you'd do.
+
+| `.xnb` | `.glb` |
+|---|---|
+| MonoGame's own format, made for one platform | an open standard; Blender and most engines read it |
+| `Content.Load` blocks until it's read | `loadAsync` returns a promise: it comes over the network |
+| the crate's picture is a second `.xnb` | the picture (a PNG) is inside the file |
+
+### 11.2 What the loader gives you (`src/world/Prop.ts`)
+
+```
+   MonoGame                                    three.js
+   Model                                       Group ("scene")
+    ├─ Bones: transforms, parent to child       └─ Object3D: each has a transform and children
+    └─ Meshes ─► MeshParts                           └─ Mesh: one geometry + one material
+         └─ Effects: a BasicEffect per part               └─ material: MeshStandardMaterial
+```
+
+Files disagree about units and about where the origin is, so, as in C#, we measure the model once and fit it: a given
+width, standing on the floor, its feet centred on its spot. The measuring (`PropFit.ts`) is plain arithmetic, and a test
+compares every result with what the C# `PropRenderer` worked out.
+
+The C# code multiplies three matrices per mesh per frame: `bone * fit * placement`. In a retained library the **tree**
+does it. The model goes in a group that fits it, inside a group that places it, and three.js multiplies on the way down.
+
+### 11.3 Four traps
+
+| Trap | What you'd see | What we do |
+|---|---|---|
+| **sRGB.** `GLTFLoader` marks pictures as sRGB, and the GPU then converts them to linear | wood far too dark | `map.colorSpace = NoColorSpace`: numbers in, numbers out, as everywhere in this port (1.7) |
+| **Material.** The loader makes physically based materials | a prop that looks pasted in, and glows at the end of a dark corridor | take only the colour and the picture, and put them in our own BasicEffect with the dungeon's light and fog (`DungeonLighting.ts`) |
+| **Winding.** MonoGame's front faces are clockwise, glTF's counter-clockwise | the model inside out | the exporter swaps two corners of every triangle |
+| **Wrapping.** The crate's UVs run past the picture's edge on purpose | smeared wood | the `.glb` says "repeat" (C#: `SamplerState.LinearWrap`) |
+
+**Sharing the light.** In C#, `DungeonLighting.Setup(effect)` is called on the walls' effect and on each part of each
+model. Here all materials point at the *same* uniform objects, so changing the torch's brightness once changes it for
+the walls, the chest and the crate.
+
+### 11.4 Opening the chest: state first, picture second
+
+```
+  src/core (rules)                                       src/world (drawing)
+  Space ─► PlayerInput.act ─► player.act()               every frame, props.update():
+             nearest door or chest in front?               chests.isOpen(cell)?
+             chests.setOpen(cell, !open)  ─── state ───►     yes: show Chest_Open,  hide Chest_Closed
+             returns "OpenedChest" / "ClosedChest"           no:  the other way round
+```
+
+Nobody tells the renderer that the chest opened. It looks at the state every frame and shows what's true now. If you
+know React: the screen is a function of the state.
+
+Both models are in the scene all the time, and only one is `visible`. The two must line up, or the chest jumps when you
+press Space. The C# game found two traps, and both came along: the open chest **copies the closed one's size** (its raised lid
+makes its box bigger, so fitting it by itself would shrink it), and each is placed by its **own feet** (the two files put
+the origin in different places, and the feet are the part that doesn't move).
+
+### 11.5 Loading takes time
+
+`Content.Load` blocks, which is fine for a disk. A page must never block: while a file travels the browser would freeze.
+So `Props` starts all three downloads at once (`Promise.all`) and the game starts without waiting. The chest appears a
+moment later. Two consequences:
+
+- **The rules don't wait.** `ChestSet` knows where the chest is from the first frame, whatever has been downloaded.
+- **A still picture must wait.** `&shot` says it's ready only once the props are in the scene. Otherwise a golden image
+  would sometimes have a chest and sometimes not, depending on the network.
+
+### 11.6 Checking it
+
+- `/?seed=42&spawnat=49.3,2.5,90` stands in front of the chest: press Space a few times. `4.5` instead of `2.5` is the crate.
+- `/?replay=seed42-chest` opens, closes and opens it. `&openchests` starts with it open.
+- `golden.html` has two new views. After `npm run golden:images`:
+
+| View | Pixels within 8/255 of the C# picture | Mean difference |
+|---|---|---|
+| Start, the doors, Overhead (now with the props) | 99.6% | 0.15 to 0.17/255 |
+| Chest_Open | 99.6% | 0.46/255 |
+| Crate | 99.5% | 0.48/255 |
+
+Known gaps, the same as in the C# game: you can walk through both props, they aren't on the map, and their place is a
+fixed rule and not part of the generator.
+
+### 11.7 Episode notes
+
+**Title idea:** "Real art on the web: glTF, and why the crate came out too dark."
+
+**Before:** every picture was made by code. **After:** an artist's chest and a Blender crate, the same triangles as in
+the C# game, lit by the same torch.
+
+**The lessons:**
+1. *glTF is the web's `.xnb`*, and you can open it in any viewer.
+2. *Never trust a model's units, origin or colours.* Measure it, fit it, and decide yourself what the numbers mean.
+3. *Loading is asynchronous*, so decide what the game does in the meantime.
+4. *State first, picture second.* Opening a chest changes one boolean.
+
+**Industry parallel:** every engine has an import step (Unity's import settings, Unreal's cooking). On the web, studios
+add compression (Draco or meshopt for shapes, KTX2 for pictures), because players download the game every visit.
+
+**Show running order (suggestion):**
+1. Drop `public/models/props/Crate.glb` into a glTF viewer, then open it in a text editor: there's the JSON.
+2. Load it and add it to the scene untouched: wrong size, wrong light. Fit it, then light it.
+3. Delete the `NoColorSpace` line and compare with the C# game. Run `npm test`: a test has an opinion too.
+4. Open the chest with Space. Then make the open model fit its own box, and watch the chest shrink.
+5. `golden.html`: the numbers next to the C# pictures.

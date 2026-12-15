@@ -42,12 +42,12 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | W A S D (or Up / Down arrows) | Walk |
 | Left / Right arrows | Turn |
 | Shift | Run |
-| Space | Open or close the door in front of you. Secret doors look like wall: try the walls. |
+| Space | Open or close the door or chest in front of you. Secret doors look like wall: try the walls. |
 | M | The whole map |
 | Tab / Shift+Tab | Show or hide the minimap / move it to the next corner |
 | R | A new dungeon (random seed) |
 | F2 | Overhead camera (a debug aid) |
-| Esc | Give the mouse back and pause. The pause screen has the settings (saved in this browser) and "Download this map". |
+| Esc | Give the mouse back and pause. The pause screen has the settings (saved in this browser) and "Download this map", and opens replay files. |
 
 ## Start options (the C# command line, as a web address)
 
@@ -58,6 +58,10 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | `&overhead` | `--overhead` | Start with the camera above the player |
 | `&map` | `--map` | Start on the full map |
 | `&opendoors` | `--opendoors` | Every door starts open |
+| `&openchests` | `--openchests` | The chest starts open |
+| `&record` | `--record walk.replay` | Keep every frame you play; the pause screen then has "Save recording" |
+| `/?replay=seed42-chest` | `--replay walk.replay` | Watch a replay from `public/replays/` (also there: `seed42-secret-door`) and check where it ends |
+| `&soak=60` | `--soak 60` | A monkey plays for 60 seconds as fast as the PC can, then a report on the frame times |
 | `&shot` | `--shot file.png` | One still frame (doors settled, no flicker), used by `golden.html` |
 | `&invert=0` / `&invert=1` | (none) | Mouse Y not inverted / inverted for this visit; the saved setting is kept |
 
@@ -67,7 +71,7 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 |---|---|
 | `/grid.html?seed=42` | The dungeon as text, like the C# `GridText` |
 | `/map.html?seed=42` | The full-resolution pencil map (the C# `--savemap`), with a download link |
-| `/golden.html` | The C# golden-image views drawn by this port, next to the C# pictures, with the difference (reads `../MapWalk`) |
+| `/golden.html` | The C# golden-image views drawn by this port, next to the C# pictures, with the difference, then a replay as a smoke test. Run `npm run golden:images` once first |
 
 ## Conformance fixtures
 
@@ -76,19 +80,38 @@ The tests compare this port with the C# game using fixtures in `tests/fixtures/`
 map). They compile the C# sources from `../MapWalk` without writing anything there. After the C# game changes:
 
 ```sh
-npm run fixtures   # needs the .NET SDK and the MapWalk repo next to this one
+npm run fixtures        # the expected numbers: needs the .NET SDK and the MapWalk repo next to this one
+npm run models          # the 3D models: FBX to .glb, through MonoGame's own importer
+npm run golden:images   # the C# game's golden images, for golden.html
 ```
+
+What every test protects: [docs/TESTS.md](docs/TESTS.md).
+
+## Found a bug?
+
+Open an issue with the form on GitHub; [docs/qa/BUG-REPORT.md](docs/qa/BUG-REPORT.md) shows what makes a good report.
+For a planned playtest there's [a checklist](docs/qa/PLAYTEST-CHECKLIST.md).
+
+## Asset licences
+
+| Files in `public/models/props/` | By | Licence |
+|---|---|---|
+| `Chest_Closed.glb`, `Chest_Open.glb` | [Quaternius](https://quaternius.com/packs/ultimaterpg.html), "Ultimate RPG Pack" | CC0 (public domain) |
+| `Crate.glb` | Chris Gomez, made in Blender for this project | part of this project |
+
+Every other picture in the game is drawn by its code.
 
 ## Repo layout
 
 | Folder | What's in it |
 |---|---|
-| `src/core` | Game state and rules: random numbers, the dungeon generator, the player, doors. No DOM, no WebGL, so it is tested in Node. |
-| `src/game` | The game loop, input, start options, the game class. |
-| `src/world` | The 3D scene: meshes, textures, the BasicEffect shader. |
+| `src/core` | Game state and rules: random numbers, the dungeon generator, the player, doors and chests, replays, frame budgets. No DOM, no WebGL, so it is tested in Node. |
+| `src/game` | The game loop, input, start options, who is playing (a person, a replay, a monkey), the game class. |
+| `src/world` | The 3D scene: meshes, textures, props, the BasicEffect shader. |
 | `src/map` | The pencil map. |
 | `src/ui` | Minimap, full map, settings. |
 | `src/debug` | The debug pages. |
 | `tests` | Vitest tests and the C# fixtures. |
-| `tools` | The C# fixture exporters. |
-| `docs` | How it works, the plan, decisions, and why three.js. |
+| `public` | Files served as they are: 3D models and replays. |
+| `tools` | The C# fixture and model exporters. |
+| `docs` | How it works, the test map, the playtest checklist, the plan, decisions, and why three.js. |
