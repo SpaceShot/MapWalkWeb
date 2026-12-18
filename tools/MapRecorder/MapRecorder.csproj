@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MapWalkRepo)src\MapWalk.Core\Dungeon\**\*.cs" LinkBase="MapWalk.Core\Dungeon" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\World\Tuning.cs;$(MapWalkRepo)src\MapWalk.Core\World\Box2.cs" LinkBase="MapWalk.Core\World" />
     <Compile Include="$(MapWalkRepo)src\MapWalk\Map\*.cs" LinkBase="MapWalk\Map" />
     <Compile Include="$(MapWalkRepo)src\MapWalk\UI\HudTextures.cs" Link="MapWalk\UI\HudTextures.cs" />
   </ItemGroup>

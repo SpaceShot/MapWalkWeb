@@ -21,6 +21,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 10. Step W9: Let the computer play (recording, replays, budgets, QA)
 11. Step W10: Props, the chest and the crate
 12. Step W11: Furniture: storerooms, shrines and treasure
+13. Step W12: The map shows the furniture
 
 ---
 
@@ -1386,3 +1387,93 @@ undo" is how many level generators keep a level solvable.
 3. One extra `random.next()` in an early stage: every wall moves. Then the same in the storeroom stage: none does.
 4. The slow flood fill and the fast one, with the numbers.
 5. `golden.html`, and the 500 dungeons that match the C# game.
+
+---
+
+## 13. Step W12: The map shows the furniture
+
+**Goal:** the pencil map and the minimap show what stands in the rooms, the way a person at the table would draw it. It
+mirrors the map part of the C# steps R1, R2 and R2b.
+
+### 13.1 A map is not a photo (`src/core/dungeon/MapMarks.ts`)
+
+A storeroom can hold twenty barrels. A mapper doesn't draw twenty barrels, they write "barrels around here". So the map
+gets fewer symbols than the dungeon has pieces:
+
+```
+      the dungeon            the map
+     ###########           ###########
+     #B.BB..C.C#           #..b.....c#      b = "barrels here", c = "crates here"
+     #.........#    ->     #.........#
+     #....T....#           #....T....#
+     ###########           ###########
+```
+
+One symbol speaks for all the barrels (or crates) within two squares, in the same room. Tables, altars, statues and
+chests are landmarks, so each keeps its own. To choose, take the piece that speaks for the most others, draw it, cross
+those off, and repeat until nothing is left. That's a **greedy** choice: not always the fewest symbols possible, but
+simple, and the same every time.
+
+The rule the tests hold it to: **the map leaves things out, but never lies.** A symbol always sits on a real piece, and
+every piece has its symbol nearby. Nothing is stored either: the marks are worked out when the map is drawn.
+
+### 13.2 Drawing them (`src/map/MapSymbols.ts`)
+
+| Symbol | Drawn as |
+|---|---|
+| Barrels | three round lids huddled together (one circle could be a well) |
+| Crates | a boarded square lying askew on another |
+| Table | two boards and a strip across each end, turned the way the table stands |
+| Altar | a wide block with two dots, its candles |
+| Statue | a filled star in a circle |
+| Chest | a box with a C in it |
+
+They use the pen from step W6, so they wobble like everything else. Two pencil problems: a pencil can't cover
+what's already there, so only the visible part of the lower crate is drawn; and it can't fill an area, so the star is
+four outlines, each smaller than the last.
+
+### 13.3 Why the furniture is drawn last
+
+The pen takes its wobble from one stream of random numbers. Each stroke uses some up, so a new stroke in the middle would
+change every stroke after it. Drawn last, the furniture leaves the rest of the map exactly as it was. You can see
+it in the fixtures: the recordings of seeds 42 and 7 only gained lines.
+
+In W11 the answer to the same problem was a stream for each job. Here, with one drawing that is already finished, going
+last is enough.
+
+### 13.4 Checking it
+
+- `/map.html?seed=42`: room 2 is the shrine, room 5 a storeroom.
+- `map-marks-1-500.txt` has the symbols the C# game chooses for 500 dungeons, in drawing order. `pencilmap-42.txt` and
+  `pencilmap-7.txt` have every stroke; between them they use all six symbols.
+- `golden.html`: the full map has 97.5% of pixels within 8/255 of the C# picture. The strokes are the same; a canvas
+  smooths their edges a little differently than the graphics card does (step W6).
+
+**Why not trust the picture alone?** Furniture is thin pencil work. A map without a single barrel scored 97.3%, nearly the
+same as the right one. A percentage of a whole picture can't see small things, so the strokes themselves are compared.
+
+### 13.5 Episode notes
+
+**Title idea:** "The map leaves things out, but never lies."
+
+**Before:** empty rooms on the map. **After:** you can plan a route to a chest.
+
+**The lessons:**
+1. *A map is a summary.* Deciding what to leave out is a rule, so it lives in `src/core` and has tests.
+2. *With one shared stream of random numbers, new things go last.*
+3. *Know what your test can't see.* 97.3% looked fine with all the furniture missing.
+
+**The MonoGame comparison:** none of the symbol code knows about `SpriteBatch` or a canvas. It calls the pen, and the pen
+calls a `MapSink`. That's why the same strokes can be drawn or written to a file.
+
+**Industry parallel:** mapmakers call it *generalisation*. Online maps do it at every zoom level: one label for a
+shopping street, and all the shops once you zoom in.
+
+**Try it:** in `MapMarks.ts` let `reach` return 0 for everything and reload `/map.html?seed=42`: that's every barrel. Then
+5. Which one would you draw?
+
+**Show running order (suggestion):**
+1. The storeroom in 3D, then its empty room on last episode's map.
+2. Draw a symbol for every piece: a mess. Then sum them up.
+3. Move `drawFurniture` to the top of `drawPencilMap`, run `npm test`, and watch every stroke change.
+4. The close-up next to the C# one.

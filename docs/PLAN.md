@@ -1,6 +1,6 @@
 # MapWalkWeb plan
 
-**Current step: W12, furniture on the pencil map. W0-W11 done; catching up with C# `631fea2` (C1).** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
+**Current step: W13, characters. W0-W12 done; catching up with C# `631fea2` (C1).** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
 teaching writeup: `HOW-IT-WORKS.md` (one section per step); why three.js: `PORT-OPTIONS.md`.
 
 ## The series
@@ -9,10 +9,9 @@ Each step is one episode of TheDevTalkShow's web game development series and por
 Done: W0 Hello, browser · W1 Randomness · W2 The generator · W3 Grid to walls · W4 Walking for real · W5 Feel ·
 W6 The pencil map · W7 Minimap and full map · W8 A proper browser game · W9 Let the computer play (C# T4-T6) ·
 W10 Props: the chest and the crate (C# P1, P1b, P2) · W11 Furniture: storerooms, shrines, treasure (C# R1, R2, R2b;
-2026-12-18).
+2026-12-18) · W12 The map shows the furniture (C# R1-R2b, the map part; 2026-12-18).
 
 Next:
-- **W12 The map shows the furniture** (C# R1-R2b, the map part): `MapMarks`, the symbols, `tools/MapRecorder` fixed.
 - **W13 Characters** (C# C1): a knight and four zombies. First the rules (routes, doors) with fixtures, then the
   animated models. They exist from the first frame, not from when their models have loaded.
 

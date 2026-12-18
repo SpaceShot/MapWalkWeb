@@ -2,6 +2,8 @@ import { DotNetRandom } from "../core/DotNetRandom";
 import { CellType } from "../core/dungeon/CellType";
 import type { DungeonGrid } from "../core/dungeon/DungeonGrid";
 import { pointKey, type GridPoint } from "../core/dungeon/GridPoint";
+import { mapMarks } from "../core/dungeon/MapMarks";
+import { isNorthSouth, PropKind } from "../core/dungeon/Prop";
 import { add, f, scale, v2, type V2 } from "./Float32";
 import type { MapSink } from "./MapSink";
 import { MapSymbols } from "./MapSymbols";
@@ -41,6 +43,7 @@ export function drawPencilMap(grid: DungeonGrid, sink: MapSink): Uint8ClampedArr
   drawSymbols(grid, symbols);
   drawRoomNumbers(grid, pen);
   drawSeed(grid, pen, width, height);
+  drawFurniture(grid, symbols); // last: drawing it uses up wobble numbers, so anything after it would change too
   return paper;
 }
 
@@ -124,6 +127,24 @@ function drawSymbols(grid: DungeonGrid, symbols: MapSymbols): void {
         default: break;
       }
     }
+}
+
+/**
+ * Furniture, summed up by `mapMarks`: one symbol for the barrels around a spot, not one per barrel. The map draws the
+ * kind only (a mapper writes "barrels", not which barrels), so variants never change the map.
+ */
+function drawFurniture(grid: DungeonGrid, symbols: MapSymbols): void {
+  for (const { prop } of mapMarks(grid)) {
+    const corner = cellCorner(prop.cell.x, prop.cell.y);
+    switch (prop.kind) {
+      case PropKind.Crate: symbols.crates(corner); break;
+      case PropKind.Barrel: symbols.barrels(corner); break;
+      case PropKind.Table: symbols.table(corner, isNorthSouth(prop.facing)); break;
+      case PropKind.Altar: symbols.altar(corner, isNorthSouth(prop.facing)); break;
+      case PropKind.Statue: symbols.statue(corner); break;
+      case PropKind.Chest: symbols.chest(corner); break;
+    }
+  }
 }
 
 /** Middle of the wall line a secret door sits on (between the door cell and its room). */

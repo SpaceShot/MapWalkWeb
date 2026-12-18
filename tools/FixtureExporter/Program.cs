@@ -132,6 +132,10 @@ Write("floats.txt", string.Concat(Enumerable.Range(0, 2500).Select(i =>
 Write("furniture-1-500.txt", string.Concat(Enumerable.Range(1, 500).Select(seed =>
     $"{seed} {Furniture(new DungeonGenerator(seed).Generate())}\n")));
 
+// Which pieces get a symbol on the map, in drawing order, and how many pieces each symbol stands for (step W12).
+Write("map-marks-1-500.txt", string.Concat(Enumerable.Range(1, 500).Select(seed =>
+    $"{seed} {string.Join(" ", MapMarks.Of(new DungeonGenerator(seed).Generate()).Select(m => $"{m.Prop.Kind},{m.Prop.Cell.X},{m.Prop.Cell.Y},{m.Covers}"))}\n")));
+
 // Where each item stands, which way it's turned, and the box you bump into: every kind, facing and count, in several cells.
 var layout = new StringBuilder();
 foreach (var kind in Enum.GetValues<PropKind>())

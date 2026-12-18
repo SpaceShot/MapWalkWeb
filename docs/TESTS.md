@@ -1,10 +1,10 @@
 # The test map: what MapWalkWeb's tests protect
 
-`npm test` reports **167 tests** in about 15 seconds. This page groups them by the promise they keep, so you can review
+`npm test` reports **170 tests** in about 15 seconds. This page groups them by the promise they keep, so you can review
 the suite without opening the code. Section 3 records what happened when the game was **broken on purpose**, one way at
 a time: the fastest way to understand a test is to watch it catch something.
 
-Counts are from 2026-12-18, after step W11; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
+Counts are from 2026-12-18, after step W12; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
 about 2,400 cases for the same rules. Its tests count every seed as a case; here one test loops over all the seeds and
 lists the ones that failed.
 
@@ -93,11 +93,14 @@ npx vitest run -t "secret door"   # only the tests with that in their title
 | The game logic stays under 4 KB a frame | Example | Little garbage. C# demands zero; HOW-IT-WORKS 10.8 says why we can't |
 | Percentile, summary, capacity, budget, report | Example | The soak report's maths, and that a run that measured nothing doesn't pass |
 
-### 2.6 Pictures made by code (`tests/map`, `tests/ui`, `tests/world/TexturePainters`)
+### 2.6 Pictures made by code (`tests/map`, `tests/core/dungeon/MapMarks`, `tests/ui`, `tests/world/TexturePainters`)
 
 | Test | Kind | Keeps |
 |---|---|---|
 | The pencil map of seeds 42 and 7: paper, stroke count, every stroke | Conformance | **The map's hand-drawn style** |
+| Which furniture gets a symbol, in which order (seeds 1-500) | Conformance | The same map in both games |
+| A symbol always sits on a real piece, and every piece has one near it in its room (200 dungeons) | Rule × seeds | The map leaves things out, but never lies |
+| One symbol for the barrels around a spot, not across rooms | Example | The summing up, small enough to check by eye |
 | Torn edges, arrow, mask and rim | Conformance | The minimap scrap |
 | The wall, floor, ceiling and door textures; a full mip chain | Conformance | The stone and wood, pixel for pixel |
 
@@ -116,7 +119,7 @@ page visible: the browser gives a hidden page no frames, and the replay never fi
 
 | Check | Keeps |
 |---|---|
-| Eleven views next to the C# golden images (97.3% to 99.7% of pixels within 8/255) | The port looks like the original |
+| Eleven views next to the C# golden images (97.5% to 99.7% of pixels within 8/255) | The port looks like the original |
 | The smoke test: the real page plays a replay to the recorded end | The loop, WebGL, the models and the replay code work *together* |
 | `/?seed=42&soak=60` | p99 frame time within 16.6 ms on this PC |
 
