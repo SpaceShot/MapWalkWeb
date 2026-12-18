@@ -155,8 +155,47 @@ foreach (var kind in Enum.GetValues<PropKind>())
             }
 Write("prop-layout.txt", layout.ToString());
 
+// ---- W13: the knight and four zombies ------------------------------------------------------------
+// Two minutes in 200 dungeons, all five sharing the doors. "start" is the cell in front of the player and everyone's
+// model, place and facing; then, every ten seconds, everyone's place, facing and whether they walk; then the open doors.
+var crowdField = typeof(Characters).GetField("_crowd", BindingFlags.NonPublic | BindingFlags.Instance)!;
+var crowds = new StringBuilder();
+using (var characters = new Characters(null!))
+    for (int seed = 1; seed <= 200; seed++)
+    {
+        var grid = new DungeonGenerator(seed).Generate();
+        var doors = new DoorSet(grid);
+        var near = InFrontOfPlayer(grid, Player.StartInFirstRoom(grid, doors, new ChestSet(grid)));
+        characters.Populate(grid, doors, 5, near);
+        var crowd = (List<(Wanderer Body, MapWalk.Models.Animator Animator, CharacterModel Model)>)crowdField.GetValue(characters)!;
+        string Everyone() => string.Join(" ", crowd.Select(c => $"{F(c.Body.Position.X)},{F(c.Body.Position.Y)},{F(c.Body.Yaw)},{(c.Body.Walking ? 1 : 0)}"));
+        crowds.Append(CultureInfo.InvariantCulture, $"seed {seed} near {near.X},{near.Y} models {string.Join(",", crowd.Select(c => c.Model.ToString()!.Split(' ')[0]))}\n{Everyone()}\n");
+        for (int frame = 1; frame <= 120 * 60; frame++)
+        {
+            characters.Update(1f / 60);
+            if (frame % 600 == 0) crowds.Append(Everyone()).Append('\n');
+        }
+        crowds.Append(CultureInfo.InvariantCulture, $"open {string.Join(" ", doors.Doors.Where(doors.IsOpen).Select(d => $"{d.X},{d.Y}"))}\n");
+    }
+Write("crowds.txt", crowds.ToString());
+
 Console.WriteLine($"Fixtures written to {Path.GetFullPath(outDir)}");
 return 0;
+
+// A copy of Game1.InFrontOfPlayer: the only rule here that isn't compiled from the C# game, because Game1 needs a window.
+static GridPoint InFrontOfPlayer(DungeonGrid grid, Player player)
+{
+    var room = grid.Rooms[0];
+    (float Ahead, float Side)[] tries = [(4f, 0f), (2.5f, 0f), (2f, 0f), (1.5f, 0.5f), (1.5f, -0.5f)];
+    foreach (var (ahead, side) in tries)
+    {
+        var spot = player.Position + player.Forward * ahead + player.Right * side;
+        var cell = new GridPoint((int)MathF.Floor(spot.X), (int)MathF.Floor(spot.Y));
+        if (room.Contains(cell.X, cell.Y) && grid[cell] == CellType.Floor && !grid.HasProp(cell.X, cell.Y))
+            return cell;
+    }
+    return room.Center;
+}
 
 static string F(float value) => ((double)value).ToString("R", CultureInfo.InvariantCulture);
 

@@ -1,0 +1,57 @@
+import { Mesh, Scene } from "three";
+import { describe, expect, it } from "vitest";
+import knightFile from "../../public/models/kenney-mini/character-knight.glb?inline";
+import { DoorSet } from "../../src/core/dungeon/DoorSet";
+import { DungeonGenerator } from "../../src/core/dungeon/DungeonGenerator";
+import { loadGlb } from "../../src/core/models/GltfLoader";
+import { StepSeconds } from "../../src/core/replays/Replay";
+import { inFrontOf, populate } from "../../src/core/world/Crowd";
+import { Player } from "../../src/core/world/Player";
+import type { Wanderer } from "../../src/core/world/Wanderer";
+import { createBasicEffectUniforms } from "../../src/world/BasicEffectMaterial";
+import { CharacterModel } from "../../src/world/CharacterModel";
+import { Characters } from "../../src/world/Characters";
+
+/* The characters in the scene. Web only: in C# the models are there before the first frame. */
+function crowd(seed: number, count: number): Wanderer[] {
+  const grid = new DungeonGenerator(seed).generate(), doors = new DoorSet(grid);
+  return populate(grid, doors, count, inFrontOf(Player.startInFirstRoom(grid, doors), grid));
+}
+const model = async (): Promise<CharacterModel> => {
+  const data = loadGlb("knight", await (await fetch(knightFile)).arrayBuffer());
+  return new CharacterModel(data, [], 0.5);
+};
+const places = (bodies: readonly Wanderer[]): number[][] => bodies.map((b) => [b.position.x, b.position.z, b.yaw]);
+const meshes = (scene: Scene): Mesh[] => scene.children.filter((c): c is Mesh => c instanceof Mesh && c.visible);
+
+describe("characters", () => {
+  it("walk the same way however long their models take to load", async () => {
+    const late = crowd(42, 5), expected = crowd(42, 5), scene = new Scene();
+    let arrive: (models: { knight: CharacterModel; zombie: CharacterModel }) => void = () => undefined;
+    const characters = new Characters(scene, createBasicEffectUniforms(), new Promise((resolve) => { arrive = resolve; }));
+    characters.populate(late);
+    for (let frame = 0; frame < 1800; frame++) {
+      if (frame === 900) {
+        expect(meshes(scene)).toEqual([]); // fifteen seconds in: walking, and nothing to see yet
+        arrive({ knight: await model(), zombie: await model() });
+        await characters.ready;
+      }
+      characters.update(StepSeconds);
+      for (const body of expected) body.update(StepSeconds);
+    }
+    expect(places(late)).toEqual(places(expected));
+    expect(meshes(scene).map((m) => [m.position.x, m.position.z])).toEqual(expected.map((b) => [b.position.x, b.position.z]));
+  });
+
+  it("a new dungeon reuses the meshes, and an empty one hides them", async () => {
+    const scene = new Scene(), knight = await model();
+    const characters = new Characters(scene, createBasicEffectUniforms(), Promise.resolve({ knight, zombie: knight }));
+    await characters.ready;
+    characters.populate(crowd(1, 5));
+    const first = meshes(scene);
+    characters.populate(crowd(2, 5));
+    expect(meshes(scene)).toEqual(first);
+    characters.populate([]);
+    expect([first.length, meshes(scene).length, scene.children.length]).toEqual([5, 0, 5]);
+  });
+});

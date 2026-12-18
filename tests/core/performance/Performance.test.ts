@@ -12,6 +12,7 @@ import { DoorAnimator } from "../../../src/core/world/DoorAnimator";
 import { FirstPersonCamera } from "../../../src/core/world/FirstPersonCamera";
 import { Player } from "../../../src/core/world/Player";
 import { TorchLight } from "../../../src/core/world/TorchLight";
+import { Wanderer } from "../../../src/core/world/Wanderer";
 
 /**
  * Bytes allocated per frame by the game logic while a monkey plays, once warmed up. C#: `AllocationChecks`. No browser
@@ -22,6 +23,7 @@ function gameLogicBytesPerFrame(seed: number, frames = 6000, warmupFrames = 20_0
   const grid = new DungeonGenerator(seed).generate();
   const doors = new DoorSet(grid);
   const player = Player.startInFirstRoom(grid, doors, new ChestSet(grid));
+  const wanderers = grid.rooms.slice(0, 5).map((room, i) => new Wanderer(grid, doors, room.center, seed + i));
   const animator = new DoorAnimator(grid, doors), torch = new TorchLight(), camera = new FirstPersonCamera();
   const monkey = new RandomInput(seed, warmupFrames + frames);
 
@@ -29,6 +31,7 @@ function gameLogicBytesPerFrame(seed: number, frames = 6000, warmupFrames = 20_0
   for (let frame = 0; frame < warmupFrames + frames; frame++) {
     if (frame === warmupFrames) start = allocated();
     player.apply(monkey.nextFrame(), StepSeconds);
+    for (const wanderer of wanderers) wanderer.update(StepSeconds);
     animator.update(StepSeconds);
     torch.update(StepSeconds);
     camera.update(player, StepSeconds, true);
@@ -39,8 +42,8 @@ function gameLogicBytesPerFrame(seed: number, frames = 6000, warmupFrames = 20_0
 
 describe("garbage (C#: GameLogic_AllocatesNothingPerFrame_OnceWarmedUp)", () => {
   it("the game logic stays under 4 KB a frame", () => {
-    // Not zero, as in C#: JavaScript has no structs, so every { x, z } is an object. About 1.5 KB a frame today; it
-    // was over 6 KB when the collision check built a string for each cell it looked up. A budget with room for other
+    // Not zero, as in C#: JavaScript has no structs, so every { x, z } is an object. About 1.5 KB a frame, and
+    // 2.6 KB with five wanderers; it was over 6 KB when the collision check built a string for each cell it looked up. A budget with room for other
     // versions of the engine, but tight enough to catch that coming back. Older Nodes don't report the number: skipped.
     const bytes = gameLogicBytesPerFrame(42);
     if (bytes !== undefined) expect(bytes).toBeLessThan(4096);

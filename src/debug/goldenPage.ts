@@ -16,6 +16,7 @@ const views: [name: string, query: string][] = [
   ["Crate", "seed=42&spawnat=45.6,25.5,90"],
   ["Storeroom", "seed=42&spawnat=16.5,16.4,320"],
   ["Shrine", "seed=42&spawnat=12,4.5,270"],
+  ["Character", "seed=42&spawnat=50.2,3.5,90&npcs=1"],
 ];
 const W = 1280, H = 720;
 

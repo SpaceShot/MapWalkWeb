@@ -22,6 +22,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 11. Step W10: Props, the chest and the crate
 12. Step W11: Furniture: storerooms, shrines and treasure
 13. Step W12: The map shows the furniture
+14. Step W13: Characters
 
 ---
 
@@ -1477,3 +1478,121 @@ shopping street, and all the shops once you zoom in.
 2. Draw a symbol for every piece: a mess. Then sum them up.
 3. Move `drawFurniture` to the top of `drawPencilMap`, run `npm test`, and watch every stroke change.
 4. The close-up next to the C# one.
+
+---
+
+## 14. Step W13: Characters
+
+**Goal:** a knight and some zombies wander the dungeon, with a walk and an idle animation. It mirrors the C# step C1
+(`631fea2`).
+
+A character is two things that know little about each other:
+
+```
+  Wanderer (src/core/world)                     Picture (src/world/Characters.ts)
+  where it is, where it's going, its door  -->  a model, an Animator and a mesh
+  rules, a random seed, no graphics             "walking? play walk. If not, play idle."
+```
+
+### 14.1 Someone who walks about (`Wanderer.ts`, `GridPath.ts`, `Crowd.ts`)
+
+A wanderer stands for a moment, picks a random spot in a random room, finds a path, walks it from cell centre to cell
+centre, and stands again. That is the whole "AI". The path comes from a search over the grid (`GridPath`) that asks
+`canEnter` about every cell, so the rules are in one place: floor, stairs and ordinary doors, yes; rock, traps, pits and
+furniture, no. **A secret door is wall to them**, even one you have opened, so they never give one away.
+
+`Crowd.ts` decides who starts where: the knight a few steps ahead of you, the zombies in other rooms. In C# that is part
+of `Characters.Populate`, next to the drawing. Here it is in core, so a test can reach it.
+
+### 14.2 How a skeleton moves a model (`src/core/models`)
+
+In 2D you animate by showing the next picture of a sprite sheet. Here there is one model and a **skeleton**: a tree of
+bones. A clip stores where each bone is at a few moments (**keyframes**), and the code works out the rest:
+
+```
+  time       0.0 s         0.25 s        0.5 s
+  arm        -30 deg  ...   0 deg  ...   +30 deg     stored at the ends, worked out in between
+```
+
+Each frame takes three steps:
+
+1. **`Animator`** finds the two keyframes around the current time and blends them. When the clip changes it plays both
+   for a quarter of a second and blends from one to the other, so walk melts into idle instead of snapping.
+2. **`Skeleton.computeSkin`** goes down the tree: a hand's place is its own turn *and* its arm's *and* its body's. That is
+   why parents come before children in the list.
+3. **The shader** (`SkinnedEffectMaterial.ts`) moves every vertex by its bones. A vertex can follow up to four, each with
+   a weight, so a joint bends rather than breaks.
+
+The "inverse bind matrix" in step 2 sounds worse than it is. The model was made standing in a T-pose. That matrix says
+where a vertex is *as seen from its bone*; then the bone's place today puts it back in the world.
+
+**In MonoGame you'd...** use `SkinnedEffect` and `SetBoneTransforms`. Our shader is that effect written out: the walls'
+light and fog, plus one sum for the bones. WebGL takes MonoGame's matrices unchanged, although MonoGame writes `v * M` and
+WebGL `M * v`: MonoGame stores a matrix row by row, WebGL reads it column by column, and the two differences cancel.
+
+**What about three.js?** It can do all this: `SkinnedMesh` has the skeleton and `AnimationMixer` plays and fades clips. For
+a new web game, use those. We ported the C# code so the poses can be checked against the C# game's, in Node, without a
+browser.
+
+### 14.3 Reading the file (`GltfLoader.ts`)
+
+The models are `.glb` files: a small header, a description in JSON, then the raw numbers. C# uses the SharpGLTF library;
+here about 300 lines read the parts we need. Two traps:
+
+- **Two skins.** In Kenney's files the body and the head each have their own list of bones. Read only the first, and you
+  get a knight without a head. The loader merges them.
+- **Winding.** MonoGame wants a front face's corners clockwise, glTF and three.js counter-clockwise. The C# loader swaps
+  two corners of every triangle; this one must not.
+
+### 14.4 They don't wait for their models
+
+In C# the models are on the disk, loaded before the first frame. Here they arrive over the network, half a second later
+or ten:
+
+```
+  bodies     o---------walking---------------------->    from the first frame
+  pictures              (models loaded) o----------->    join in, wherever the bodies are by then
+```
+
+If the characters waited, the same seed would have different doors open on a slow connection. So the rules start at once
+and the pictures join in. A test delivers the models fifteen seconds late and checks that everyone is in the same place.
+
+Two smaller choices. There are no characters while recording or replaying, as in C#: they open doors, and a replay file
+knows nothing about them. And they stand still behind the pause screen, which C# doesn't have.
+
+### 14.5 Checking it
+
+- `crowds.txt`: five characters walk for two minutes in 200 dungeons. Same places to the last bit, same doors open.
+- `models.json`, written by `tools/ModelFixtures` with the C# loader and Animator: the triangles, the skeletons, the clips,
+  and every bone's matrix in idle, in walk, and halfway between.
+- `golden.html` has a twelfth view, the knight close up: 99.6% of pixels within 8/255 of the C# picture.
+- `/?seed=42&soak=15`: an average frame takes 0.96 ms with five characters and 0.78 ms with none.
+
+No test can say whether it *looks* like walking: that the feet don't slide, for instance. That's row B16 of the playtest
+checklist.
+
+### 14.6 Episode notes
+
+**Title idea:** "Somebody lives here."
+
+**Before:** an empty dungeon. **After:** a knight walks past you and opens a door.
+
+**The lessons:**
+1. *Keep who they are apart from how they look.* The wanderer works without a model, so it can be tested without one.
+2. *An animation is a few poses and a lot of blending.*
+3. *On the web, things arrive late.* Decide what may wait for them (pictures) and what may not (rules).
+
+**The MonoGame comparison:** `SkinnedEffect` and our shader side by side. They are the same sum.
+
+**Industry parallel:** games everywhere split the simulation from the picture. An online game's server moves characters it
+never draws.
+
+**Try it:** `/?seed=42&npcs=50` for a crowded dungeon. Then set `fadeSeconds` in `Animator.ts` to 0.001 and watch the
+knight snap between walking and standing.
+
+**Show running order (suggestion):**
+1. The empty dungeon, then the knight.
+2. The T-pose, and one bone turned by hand.
+3. Keyframes and the blend between them; then without the fade.
+4. "Slow 4G" in the dev tools: doors open before anyone can be seen.
+5. `golden.html`, and the 200 dungeons that match the C# game.

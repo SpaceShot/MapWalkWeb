@@ -54,7 +54,7 @@ const vertexShader = /* glsl */ `
   }
 `;
 
-const fragmentShader = /* glsl */ `
+export const fragmentShader = /* glsl */ `
   uniform sampler2D map;
   uniform vec3 diffuseColor;
   uniform vec3 ambient;

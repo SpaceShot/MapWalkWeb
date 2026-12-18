@@ -14,6 +14,7 @@ export interface SpawnPoint { readonly x: number; readonly z: number; readonly f
  *   --record walk.replay                     &record   (the pause screen then has "Save recording")
  *   --replay walk.replay                     ?replay=walk   (plays /replays/walk.replay from this site)
  *   --soak 60                                &soak=60
+ *   --npcs 3                                 &npcs=3  (the knight, then zombies)
  *   (settings screen only)                   &invert=0, &invert=1  (mouse Y for this visit)
  * ```
  * Pure: it takes the query string, so the tests can call it without a browser.
@@ -32,6 +33,8 @@ export interface StartOptions {
   /** Seconds a monkey plays flat out while every frame is timed; 0 = normal play. */
   readonly soakSeconds: number;
   readonly shot: boolean;
+  /** How many characters wander about: the knight, then zombies. */
+  readonly npcs: number;
   /**
    * Web only: mouse Y inverted (true) or not (false) for this visit, over the saved setting; undefined = not given.
    * `&invert` alone means inverted. A shared link, or a quick test, can pick the look direction without the settings.
@@ -52,6 +55,7 @@ export function parseStartOptions(query: string): StartOptions {
     spawnAt = { x: spawn[0] ?? 0, z: spawn[1] ?? 0, facingDegrees: facing !== undefined && Number.isFinite(facing) ? facing : 0 };
   }
 
+  const record = params.has("record"), replay = replayName(params.get("replay")), shot = params.has("shot");
   return {
     seed: seed !== undefined && Number.isSafeInteger(seed) && Math.abs(seed) <= 2147483647 ? seed : undefined,
     spawnAt,
@@ -59,10 +63,13 @@ export function parseStartOptions(query: string): StartOptions {
     showMap: params.has("map"),
     openDoors: params.has("opendoors"),
     openChests: params.has("openchests"),
-    record: params.has("record"),
-    replay: replayName(params.get("replay")),
+    record,
+    replay,
     soakSeconds: /^\d{1,5}$/.test(params.get("soak") ?? "") ? Number(params.get("soak")) : 0,
-    shot: params.has("shot"),
+    shot,
+    // They open doors, and a replay file knows nothing about them, so a recording or replay has none. A still picture
+    // has them only when asked, so the golden images show just the dungeon.
+    npcs: record || replay !== undefined ? 0 : npcCount(params.get("npcs")) ?? (shot ? 0 : 5),
     invertMouseY: onOff(params.get("invert")),
   };
 }
@@ -74,6 +81,11 @@ export function parseStartOptions(query: string): StartOptions {
 function replayName(text: string | null): string | undefined {
   const name = text?.trim().replace(/\.replay$/, "");
   return name !== undefined && /^[\w-]+$/.test(name) ? name : undefined;
+}
+
+/** A whole number, 0 to 50 (web only: the limit, so a shared link can't bury the page in zombies); undefined = not given. */
+function npcCount(text: string | null): number | undefined {
+  return text !== null && /^-?\d+$/.test(text.trim()) ? Math.min(50, Math.max(0, Number(text))) : undefined;
 }
 
 /** A yes/no option: present with no value, or 1/true/on/yes, is true; 0/false/off/no is false; anything else, undefined. */

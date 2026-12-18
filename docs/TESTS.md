@@ -1,10 +1,10 @@
 # The test map: what MapWalkWeb's tests protect
 
-`npm test` reports **170 tests** in about 15 seconds. This page groups them by the promise they keep, so you can review
+`npm test` reports **198 tests** in about 20 seconds. This page groups them by the promise they keep, so you can review
 the suite without opening the code. Section 3 records what happened when the game was **broken on purpose**, one way at
 a time: the fastest way to understand a test is to watch it catch something.
 
-Counts are from 2026-12-18, after step W12; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
+Counts are from 2026-12-18, after step W13; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
 about 2,400 cases for the same rules. Its tests count every seed as a case; here one test loops over all the seeds and
 lists the ones that failed.
 
@@ -119,9 +119,23 @@ page visible: the browser gives a hidden page no frames, and the replay never fi
 
 | Check | Keeps |
 |---|---|
-| Eleven views next to the C# golden images (97.5% to 99.7% of pixels within 8/255) | The port looks like the original |
+| Twelve views next to the C# golden images (97.5% to 99.7% of pixels within 8/255) | The port looks like the original |
 | The smoke test: the real page plays a replay to the recorded end | The loop, WebGL, the models and the replay code work *together* |
 | `/?seed=42&soak=60` | p99 frame time within 16.6 ms on this PC |
+
+### 2.9 Characters (`tests/core/world/Wanderer`, `tests/core/models`, `tests/world/Characters`)
+
+| Test | Kind | Keeps |
+|---|---|---|
+| The knight and four zombies walk for two minutes in 200 dungeons: same starts, same places to the last bit, same doors opened | Conformance | The same crowd in both games |
+| A path is a chain of neighbouring open cells; walled off is -1, already there is 0 | Rule × seeds, Example | Nobody walks through a wall |
+| Only stands where it may, never in a closed door, never opens a secret one (200 dungeons) | Rule × seeds | A character can't give a secret door away |
+| Ten minutes in seed 42 does open doors | Example | The rule above would also hold for someone who never moves |
+| The knight and the zombie: triangles, skeleton, clips, and the pose of every bone in idle, walk and the fade between them | Conformance | The same models, moving the same way |
+| Every model has a skeleton, a walk, an idle, and a person's height | Example | A new model that can't work fails here, not in the dungeon |
+| Keyframes blend, hold at the ends and step; a turned shoulder carries the elbow; clips loop and fade | Example | The animation maths, small enough to work out on paper |
+| They walk the same way however late the models arrive | Example | A slow connection can't change the game (web only) |
+| A new dungeon reuses the meshes; an empty one hides them | Example | Pressing R all day doesn't fill the graphics card |
 
 ## 3. Break it on purpose
 

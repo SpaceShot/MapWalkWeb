@@ -5,6 +5,7 @@ import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
 import type { Replay, ReplayWorld } from "../core/replays/Replay";
 import { writeReplay } from "../core/replays/ReplayFile";
 import { describeState, replayStateOf } from "../core/replays/ReplayState";
+import { inFrontOf, populate } from "../core/world/Crowd";
 import { DoorAnimator } from "../core/world/DoorAnimator";
 import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
 import { Player } from "../core/world/Player";
@@ -16,6 +17,7 @@ import { drawFullMap } from "../ui/FullMap";
 import type { HudSettings } from "../ui/HudSettings";
 import { context, Minimap, minimapSizeFor } from "../ui/Minimap";
 import { saveFile } from "../ui/saveFile";
+import { Characters } from "../world/Characters";
 import { FogColor } from "../world/DungeonLighting";
 import { DungeonRenderer } from "../world/DungeonRenderer";
 import { Props } from "../world/Props";
@@ -56,6 +58,7 @@ export class DungeonGame implements Game {
   private readonly hudContext: CanvasRenderingContext2D;
   private readonly dungeonRenderer = new DungeonRenderer();
   private readonly props = new Props(this.dungeonRenderer.scene, this.dungeonRenderer.lighting);
+  private readonly characters = new Characters(this.dungeonRenderer.scene, this.dungeonRenderer.lighting); // the knight and the zombies
   private readonly person: KeyboardMouseInput;
   private readonly view = new FirstPersonCamera(); // C#: _camera (here "camera" is three's PerspectiveCamera)
   private readonly torch = new TorchLight();
@@ -70,7 +73,7 @@ export class DungeonGame implements Game {
   private map!: HTMLCanvasElement; // the pencil map, drawn once per dungeon (C#: _mapTexture)
   private showMap: boolean;
   private pixelRatio = 1;
-  private propsReady = false;
+  private modelsReady = false;
   private readonly pixel = new Uint8Array(4);
 
   /** Called when a replay has played its last frame and the end has been compared. */
@@ -92,9 +95,9 @@ export class DungeonGame implements Game {
       this.session = Session.record(this.person, this.world);
       this.say(`seed ${this.seed} - recording (Esc, then "Save recording")`);
     }
-    this.props.ready.then(
-      () => { this.propsReady = true; },
-      (error: unknown) => { console.error(error); this.say("The furniture couldn't be loaded (see the console)."); },
+    Promise.all([this.props.ready, this.characters.ready]).then(
+      () => { this.modelsReady = true; },
+      (error: unknown) => { console.error(error); this.say("Some 3D models couldn't be loaded (see the console)."); },
     );
     this.resize();
     window.addEventListener("resize", () => { this.resize(); });
@@ -113,16 +116,17 @@ export class DungeonGame implements Game {
       if (typeof placed === "string") message += ` - spawn ignored: ${placed}`;
       else player = placed;
     }
-    this.enter({ grid, doors, chests, player }, message);
+    this.enter({ grid, doors, chests, player }, message, this.options.npcs);
   }
 
-  /** Makes `world` the one being played: draws its pencil map (once) and builds the 3D scene. */
-  private enter(world: ReplayWorld, message: string): void {
-    const { grid, doors, chests } = this.world = world;
+  /** Makes `world` the one being played, with `npcs` characters: draws its pencil map (once) and builds the 3D scene. */
+  private enter(world: ReplayWorld, message: string, npcs: number): void {
+    const { grid, doors, chests, player } = this.world = world;
     this.doorAnimator = new DoorAnimator(grid, doors);
     this.map = renderMapCanvas(grid);
     this.dungeonRenderer.load(grid, doors.doors);
     this.props.place(grid.props, chests);
+    this.characters.populate(populate(grid, doors, npcs, inFrontOf(player, grid)));
     this.say(message);
     document.title = `MapWalk - seed ${grid.seed}`;
   }
@@ -141,7 +145,7 @@ export class DungeonGame implements Game {
 
   /** Watch a replay: it brings its own dungeon, start position, open doors and open chests. C#: `--replay`. */
   playReplay(replay: Replay): void {
-    this.enter(replay.createWorld(), `replay of seed ${replay.seed} (${replay.lengthSeconds.toFixed(1)} s)`);
+    this.enter(replay.createWorld(), `replay of seed ${replay.seed} (${replay.lengthSeconds.toFixed(1)} s)`, 0); // no characters: the file doesn't know about them
     this.showMap = false; // the map would pause it
     this.session = Session.playBack(replay);
   }
@@ -206,6 +210,9 @@ export class DungeonGame implements Game {
     }
     keys.endFrame();
 
+    // Like the player, the characters stand still while you read the map. Web only: and behind the pause screen.
+    if (!this.showMap && (this.services.mouse.locked || session.kind !== "play"))
+      this.characters.update(seconds); // before the door animator: one may have just opened a door
     this.doorAnimator.update(seconds);
     this.torch.update(seconds);
     this.view.update(player, seconds, this.services.settings.headBob);
@@ -264,7 +271,7 @@ export class DungeonGame implements Game {
 
   /** In shot mode, tells golden.html the frame is ready to read. */
   private shotTaken(): void {
-    if (this.options.shot && this.propsReady) document.body.dataset.shot = "ready"; // not before the models are there
+    if (this.options.shot && this.modelsReady) document.body.dataset.shot = "ready"; // not before the models are there
   }
 
   /** Match the drawing sizes to the window. C#: `OnClientSizeChanged`. */
