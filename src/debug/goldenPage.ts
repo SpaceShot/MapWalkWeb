@@ -11,8 +11,11 @@ const views: [name: string, query: string][] = [
   ["SecretDoor_Open", "seed=42&spawnat=38.5,8.5,270&opendoors"],
   ["Overhead_DoorsOpen", "seed=42&overhead&opendoors"],
   ["FullMap", "seed=42&map"],
-  ["Chest_Open", "seed=42&spawnat=49.3,2.5,90&openchests"],
-  ["Crate", "seed=42&spawnat=49.3,4.5,90"],
+  ["Chest_Closed", "seed=42&spawnat=39.5,6.4,0"],
+  ["Chest_Open", "seed=42&spawnat=39.5,6.4,0&openchests"],
+  ["Crate", "seed=42&spawnat=45.6,25.5,90"],
+  ["Storeroom", "seed=42&spawnat=16.5,16.4,320"],
+  ["Shrine", "seed=42&spawnat=12,4.5,270"],
 ];
 const W = 1280, H = 720;
 

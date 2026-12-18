@@ -48,6 +48,7 @@ Write("grids-default-1-500.txt", grids.ToString());
 
 // Random settings, like the CsCheck property tests: (seed, settings) pairs and a hash of each grid.
 var pick = new Random(2026);
+var pickFurniture = new Random(2027); // its own, so the sizes and hazards picked before step W11 stay the same
 var varied = new List<object>();
 for (int i = 0; i < 300; i++)
 {
@@ -56,13 +57,15 @@ for (int i = 0; i < 300; i++)
     {
         Width = pick.Next(40, 101), Height = pick.Next(30, 81), MaxRooms = pick.Next(2, 25),
         ExtraLoops = pick.Next(0, 7), SecretDoors = pick.Next(0, 7), Traps = pick.Next(0, 4), Pits = pick.Next(0, 4),
+        Storerooms = pickFurniture.Next(0, 7), Shrines = pickFurniture.Next(0, 4), Chests = pickFurniture.Next(0, 7), LooseCrates = pickFurniture.Next(0, 7),
     };
     var grid = new DungeonGenerator(seed, s).Generate();
     varied.Add(new
     {
-        seed, s.Width, s.Height, s.MaxRooms, s.ExtraLoops, s.SecretDoors, s.Traps, s.Pits,
+        seed, s.Width, s.Height, s.MaxRooms, s.ExtraLoops, s.SecretDoors, s.Traps, s.Pits, s.Storerooms, s.Shrines, s.Chests, s.LooseCrates,
         rooms = Rooms(grid),
         sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(GridText.Draw(grid)))),
+        furnitureSha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(Furniture(grid)))),
     });
 }
 Write("grids-varied.json", JsonSerializer.Serialize(varied, json));
@@ -101,7 +104,7 @@ for (int seed = 1; seed <= 200; seed++)
 {
     var grid = new DungeonGenerator(seed).Generate();
     var doors = new DoorSet(grid);
-    var chests = ChestSet.InStartRoom(grid);
+    var chests = new ChestSet(grid);
     var player = Player.StartInFirstRoom(grid, doors, chests);
     var recording = Replay.StartRecording(grid, player, doors, chests);
     var input = new RecordingInput(new RandomInput(seed, 1200), recording);
@@ -124,17 +127,38 @@ Write("floats.txt", string.Concat(Enumerable.Range(0, 2500).Select(i =>
     return float.IsFinite(value) ? $"{BitConverter.SingleToUInt32Bits(value)} {value.ToString(CultureInfo.InvariantCulture)}\n" : "";
 })));
 
-// ---- W10: the first room's chest and crate -------------------------------------------------------
-Write("start-props.txt", string.Concat(Enumerable.Range(1, 500).Select(seed =>
-{
-    var grid = new DungeonGenerator(seed).Generate();
-    return $"{seed} chest {Cell(StartRoom.ChestCell(grid))} crate {Cell(StartRoom.CrateCell(grid))}\n";
-})));
+// ---- W11: furniture ------------------------------------------------------------------------------
+// Every piece of seeds 1-500, in the order it was placed, and the rooms' themes.
+Write("furniture-1-500.txt", string.Concat(Enumerable.Range(1, 500).Select(seed =>
+    $"{seed} {Furniture(new DungeonGenerator(seed).Generate())}\n")));
+
+// Where each item stands, which way it's turned, and the box you bump into: every kind, facing and count, in several cells.
+var layout = new StringBuilder();
+foreach (var kind in Enum.GetValues<PropKind>())
+    foreach (var facing in Enum.GetValues<Facing>())
+        for (int count = 1; count <= PropLayout.ShapeOf(kind).MaxCount; count++)
+            foreach (var cell in new GridPoint[] { new(0, 0), new(5, 5), new(39, 5), new(63, 47), new(99, 79) }) // far cells overflow the hash
+            {
+                var prop = new Prop(kind, 0, cell, facing, count);
+                var box = PropLayout.Footprint(prop);
+                layout.Append(CultureInfo.InvariantCulture, $"{kind} {facing} {count} {cell.X} {cell.Y} box {F(box.MinX)} {F(box.MinZ)} {F(box.MaxX)} {F(box.MaxZ)}");
+                for (int i = 0; i < count; i++)
+                {
+                    var spot = PropLayout.ItemCentre(prop, i);
+                    layout.Append(CultureInfo.InvariantCulture, $" item {F(spot.X)} {F(spot.Y)} {F(PropLayout.ItemYaw(prop, i))}");
+                }
+                layout.Append('\n');
+            }
+Write("prop-layout.txt", layout.ToString());
 
 Console.WriteLine($"Fixtures written to {Path.GetFullPath(outDir)}");
 return 0;
 
-static string Cell(GridPoint? cell) => cell is { } c ? $"{c.X},{c.Y}" : "none";
+static string F(float value) => ((double)value).ToString("R", CultureInfo.InvariantCulture);
+
+static string Furniture(DungeonGrid grid) =>
+    string.Join(" ", grid.Themes.OrderBy(t => t.Key).Select(t => $"{t.Key}:{t.Value}")) + " | " +
+    string.Join(" ", grid.Props.Select(p => $"{p.Kind},{p.Variant},{p.Cell.X},{p.Cell.Y},{p.Facing},{p.Count}"));
 
 string Rooms(DungeonGrid grid) => string.Join(" ", grid.Rooms.Select(r => $"{r.Number}:{r.X},{r.Y},{r.Width}x{r.Height}"));
 

@@ -5,6 +5,7 @@ import { drawGridText } from "../../../src/core/dungeon/GridText";
 import type { DungeonGrid } from "../../../src/core/dungeon/DungeonGrid";
 import gridsText from "../../fixtures/grids-default-1-500.txt?raw";
 import varied from "../../fixtures/grids-varied.json";
+import { furnitureLine } from "./furnitureLine";
 
 /**
  * Same seed, same dungeon: the grids must match the ones the C# generator made (tools/FixtureExporter),
@@ -58,9 +59,11 @@ describe("the generator matches the C# one", () => {
       const settings = {
         ...DefaultSettings, width: v.Width, height: v.Height, maxRooms: v.MaxRooms, extraLoops: v.ExtraLoops,
         secretDoors: v.SecretDoors, traps: v.Traps, pits: v.Pits,
+        storerooms: v.Storerooms, shrines: v.Shrines, chests: v.Chests, looseCrates: v.LooseCrates,
       };
       const grid = new DungeonGenerator(v.seed, settings).generate();
-      if (rooms(grid) !== v.rooms || (await sha256(drawGridText(grid))) !== v.sha256) wrong.push(`seed ${v.seed} ${JSON.stringify(settings)}`);
+      if (rooms(grid) !== v.rooms || (await sha256(drawGridText(grid))) !== v.sha256 ||
+        (await sha256(furnitureLine(grid))) !== v.furnitureSha256) wrong.push(`seed ${v.seed} ${JSON.stringify(settings)}`);
     }
     expect(wrong).toEqual([]);
   });

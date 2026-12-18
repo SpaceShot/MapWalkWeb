@@ -50,12 +50,12 @@ own way, so *feel* has to be checked again here. Fill in "Same as C#?" with the 
 | B6 | Window resize | Drag the window edge, maximise, full screen (F11), zoom the page (Ctrl +) | The 3D view and minimap adapt; nothing stretches or breaks | | |
 | B7 | New dungeon (R) | Press R a few times | A new dungeon each time, you start next to stairs, no long freeze | | |
 | B8 | Comfort over time | Play for 10 minutes | No eye strain, motion sickness or annoyance building up | | |
-| B9 | The chest | Open `/?seed=42&spawnat=49.3,2.5,90`; open and close it with Space, from a few sides | Space works from a natural distance; the chest's body doesn't jump when the lid changes | | |
-| B10 | The crate | Open `/?seed=42`; walk around the crate, near and far | The wood grain looks right on every side and doesn't shimmer from a distance; the size suits the room | | |
+| B9 | The chest | Open `/?seed=42&spawnat=39.5,6.4,0`; open and close it with Space, from a few sides | Space works from a natural distance; the chest's body doesn't jump when the lid changes | | |
+| B10 | A crate | Open `/?seed=42&spawnat=45.6,25.5,90`; walk around the crate, near and far | The wood grain looks right on every side and doesn't shimmer from a distance; the size suits the room | | |
 | B11 | Starting and pausing | Click to play, Esc, click again, several times quickly | The mouse locks and comes back every time; no jump in the view; no key stays stuck | | |
 | B12 | Switching tabs | Hold W, switch tab with Ctrl+Tab, come back | The game waited on the pause screen; you aren't still walking | | |
 | B13 | Settings | Change all three on the pause screen, reload the page | They work at once and are still set after the reload | | |
-| B14 | A slow connection | Dev tools (F12), Network, "Slow 4G", reload | You can play before the chest and crate appear; nothing jumps when they do | | |
+| B14 | A slow connection | Dev tools (F12), Network, "Slow 4G", reload | You can play before the furniture appears; nothing jumps when it does | | |
 | B15 | Record and replay | `/?seed=42&record`, walk about, Esc, Save recording, Open a replay file | It does what you did, and says *Replay OK* | | |
 
 ## C. A first-time player (no plan)

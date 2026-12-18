@@ -1,10 +1,10 @@
 # The test map: what MapWalkWeb's tests protect
 
-`npm test` reports **143 tests** in about 4 seconds. This page groups them by the promise they keep, so you can review
+`npm test` reports **167 tests** in about 15 seconds. This page groups them by the promise they keep, so you can review
 the suite without opening the code. Section 3 records what happened when the game was **broken on purpose**, one way at
 a time: the fastest way to understand a test is to watch it catch something.
 
-Counts and breaks are from 2026-12-15, after step W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
+Counts are from 2026-12-18, after step W11; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
 about 2,400 cases for the same rules. Its tests count every seed as a case; here one test loops over all the seeds and
 lists the ones that failed.
 
@@ -56,13 +56,17 @@ npx vitest run -t "secret door"   # only the tests with that in their title
 | Head bob, overhead camera, torch | Example | The bob stays in range and can be turned off; the torch stays near full brightness |
 | The seed 42 report | Conformance | `describeDungeon` is word for word the C# `--describe` |
 
-### 2.3 The chest and the crate (`tests/core/world/Props`, `tests/world/Prop`)
+### 2.3 Furniture and chests (`tests/core/dungeon/Furniture`, `tests/core/world/Chests`, `tests/world/PropRenderer`)
 
 | Test | Kind | Keeps |
 |---|---|---|
-| Space opens and closes it; not facing away, out of reach or standing on it; the nearer of chest and door wins | Example | One key, one clear target |
-| Both stand where the C# game puts them (seeds 1-500) | Conformance | The same first room in both games |
-| On free floor, apart, and usable (200 dungeons) | Rule × seeds | Never on the stairs or in a wall |
+| Space opens and closes a chest, also pressed right up against it; not facing away or out of reach; the nearer of chest and door wins | Example | One key, one clear target |
+| Every piece and room theme of seeds 1-500; every item's place, turn and collision box, to the last bit | Conformance | The same furniture in both games, and you bump into it in the same place |
+| Furniture never blocks the way; it stands only where it may; shrines are symmetrical | Property | The same rules for *any* settings. Also checked for seeds 1-500 |
+| Furniture never changes a cell; shrines never move a storeroom; loose crates never move a chest | Rule × seeds | Each decorating stage has its own random stream, so a new one can't disturb an old one |
+| The name hash gives two pinned numbers | Example | If it changed, all the furniture would move |
+| Every chest can be stood in front of and used; you can't walk through furniture (200 dungeons) | Rule × seeds | Nothing is out of reach, nothing is a ghost |
+| Copies of a model share its vertices and material | Example | Thirty pieces cost the memory of seven models |
 | Each `.glb` has the C# model's triangles, vertices, colours, box, feet and scale | Conformance | The exporter and the loader lose nothing |
 | The open chest has the closed one's size, feet on the same spot | Example | The chest doesn't jump or shrink when it opens |
 | Every part uses the dungeon's light; pictures aren't converted from sRGB | Example | Props look as if they stand *in* the dungeon |
@@ -107,11 +111,12 @@ npx vitest run -t "secret door"   # only the tests with that in their title
 
 ### 2.8 In the real browser (`/golden.html` with `npm run dev`)
 
-Not part of `npm test`: it needs WebGL and the C# pictures (`npm run golden:images`). Run it after a rendering change.
+Not part of `npm test`: it needs WebGL and the C# pictures (`npm run golden:images`). Run it after a rendering change, and keep the
+page visible: the browser gives a hidden page no frames, and the replay never finishes.
 
 | Check | Keeps |
 |---|---|
-| Eight views next to the C# golden images (97.6% to 99.6% of pixels within 8/255) | The port looks like the original |
+| Eleven views next to the C# golden images (97.3% to 99.7% of pixels within 8/255) | The port looks like the original |
 | The smoke test: the real page plays a replay to the recorded end | The loop, WebGL, the models and the replay code work *together* |
 | `/?seed=42&soak=60` | p99 frame time within 16.6 ms on this PC |
 

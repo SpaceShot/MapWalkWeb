@@ -1,10 +1,10 @@
-# Written by hand: in seed 42's first room, walk up to the chest at cell (50, 2) and press Space three times:
+# Written by hand: in seed 42's room 3, walk up to the chest at cell (39, 5), against the north wall, and press Space three times:
 # open, closed, open again. It must end open.
 # Each "frame" line is: repeat forward strafe turn look-yaw look-pitch run act (60 frames = 1 second).
 # Format: docs/HOW-IT-WORKS.md section 10.4.
 mapwalk-replay 1
 seed 42
-start 48.5 2.5 1.5707964 0         # two cells west of the chest, facing east: out of reach
+start 39.5 7.5 0 0                 # more than two cells south of the chest, facing north: out of reach
 frame 1   0 0 0 0 0 0 1            # press Space too early: nothing happens
 frame 30  1 0 0 0 0 0 0            # walk forward for half a second
 frame 1   0 0 0 0 0 0 1            # open
@@ -13,4 +13,4 @@ frame 1   0 0 0 0 0 0 1            # close
 frame 30  0 0 0 0 0 0 0
 frame 1   0 0 0 0 0 0 1            # open again
 frame 60  0 0 0 0 0 0 0
-end 49.6 2.5 1.5707964 0 chest:50,2
+end 39.5 6.4 0 0 chest:39,5

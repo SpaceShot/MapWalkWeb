@@ -12,7 +12,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\**\*.cs" Exclude="$(MapWalkRepo)src\MapWalk.Core\obj\**;$(MapWalkRepo)src\MapWalk.Core\bin\**" LinkBase="MapWalk.Core" />
+    <Compile Include="$(MapWalkRepo)src\MapWalk.Core\**\*.cs" Exclude="$(MapWalkRepo)src\MapWalk.Core\obj\**;$(MapWalkRepo)src\MapWalk.Core\bin\**;$(MapWalkRepo)src\MapWalk.Core\Models\**" LinkBase="MapWalk.Core" />
     <Compile Include="$(MapWalkRepo)src\MapWalk\World\ProceduralTextures.cs" Link="MapWalk\ProceduralTextures.cs" />
     <Compile Include="$(MapWalkRepo)src\MapWalk\UI\HudTextures.cs" Link="MapWalk\HudTextures.cs" />
   </ItemGroup>

@@ -25,6 +25,11 @@ export class Room {
     return x >= this.x && x < this.right && y >= this.y && y < this.bottom;
   }
 
+  /** The cells where the map writes the room's number (top-left, and the next one for two digits). Kept clear of furniture. */
+  isLabelCell(x: number, y: number): boolean {
+    return y === this.y && (x === this.x || x === this.x + 1);
+  }
+
   /** True if the rooms overlap or come closer than `gap` cells. */
   isTooCloseTo(other: Room, gap: number): boolean {
     return this.x - gap < other.right && other.x - gap < this.right &&

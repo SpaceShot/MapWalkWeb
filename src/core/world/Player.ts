@@ -1,7 +1,8 @@
-import { ChestSet } from "../dungeon/ChestSet";
+import type { ChestSet } from "../dungeon/ChestSet";
 import type { DoorSet } from "../dungeon/DoorSet";
 import type { DungeonGrid } from "../dungeon/DungeonGrid";
 import { cellKey, type GridPoint } from "../dungeon/GridPoint";
+import { footprint } from "../dungeon/PropLayout";
 import { clamp, forward, right, toRadians, wrapAngle, type FloorVector } from "../Facing";
 import { box, boxAround, overlaps, type Box2 } from "./Box2";
 import { DoorLayout } from "./DoorLayout";
@@ -30,12 +31,14 @@ export class Player {
   private yawValue: number;
   private pitchValue = 0;
   private readonly rocks = new Map<number, Box2>();
+  private readonly furniture = new Map<number, Box2>(); // each prop's box, worked out once: furniture doesn't move
   private readonly blockers: Box2[] = []; // reused by blockersNear every call
 
   /** `chests`: the ones the action key can open; leave it out for a world without any. */
   constructor(private readonly grid: DungeonGrid, private readonly doors: DoorSet, position: FloorVector, yaw: number,
-    private readonly chests: ChestSet = ChestSet.none) {
+    private readonly chests?: ChestSet) {
     for (const d of doors.doors) this.layouts.set(cellKey(d.x, d.y), DoorLayout.for(grid, d));
+    for (const p of grid.props) this.furniture.set(cellKey(p.cell.x, p.cell.y), footprint(p));
     this.pos = { x: f(position.x), z: f(position.z) };
     this.yawValue = f(yaw);
   }
@@ -141,26 +144,19 @@ export class Player {
     let best: DoorLayout | undefined;
     let bestDistance = Number.MAX_VALUE;
     for (const layout of this.layouts.values()) {
-      const distance = this.distanceTo(layout.cell);
+      const centre = centreOf(layout.cell);
+      const distance = this.distanceTo(centre);
       if (distance > Reach || distance >= bestDistance) continue;
       // Must be roughly in front, unless we're standing in the doorway.
-      if (distance > f(0.35) && !this.isInFront(layout.cell)) continue;
+      if (distance > f(0.35) && !this.isInFront(centre)) continue;
       best = layout;
       bestDistance = distance;
     }
 
-    // A chest wins only if it's nearer than the best door. One we're standing on doesn't count: chests don't block
-    // walking yet, so that's possible, and it would open around the camera.
-    let chest: GridPoint | undefined;
-    for (const cell of this.chests.chests) {
-      const distance = this.distanceTo(cell);
-      if (distance > Reach || distance >= bestDistance) continue;
-      const footprint = boxAround(cell.x + 0.5, cell.y + 0.5, f(Tuning.chestWidth) / 2);
-      if (overlaps(Player.body(this.pos), footprint) || !this.isInFront(cell)) continue;
-      chest = cell;
-      bestDistance = distance;
-    }
-    if (chest) {
+    // A chest wins only if it's nearer than the best door. Measured to where it stands, against its wall, not to the
+    // middle of its cell: the player can stand there, and then the chest would be "behind" them.
+    const chest = this.nearestChest(bestDistance);
+    if (chest && this.chests) {
       const wasOpen = this.chests.isOpen(chest);
       this.chests.setOpen(chest, !wasOpen);
       return wasOpen ? "ClosedChest" : "OpenedChest";
@@ -174,13 +170,25 @@ export class Player {
     return open ? "ClosedDoor" : best.secret ? "FoundSecretDoor" : "OpenedDoor";
   }
 
-  private distanceTo(cell: GridPoint): number {
-    return length(f(f(cell.x + 0.5) - this.pos.x), f(f(cell.y + 0.5) - this.pos.z));
+  /** The nearest chest in reach and in front that is nearer than `nearest`. */
+  private nearestChest(nearest: number): GridPoint | undefined {
+    let found: GridPoint | undefined;
+    for (const { cell, spot } of this.chests?.chests ?? []) {
+      const distance = this.distanceTo(spot);
+      if (distance > Reach || distance >= nearest || !this.isInFront(spot)) continue;
+      found = cell;
+      nearest = distance;
+    }
+    return found;
   }
 
-  /** True if the cell's centre is within about 60 degrees of straight ahead. */
-  private isInFront(cell: GridPoint): boolean {
-    const toX = f(f(cell.x + 0.5) - this.pos.x), toZ = f(f(cell.y + 0.5) - this.pos.z);
+  private distanceTo(spot: FloorVector): number {
+    return length(f(spot.x - this.pos.x), f(spot.z - this.pos.z));
+  }
+
+  /** True if the spot is within about 60 degrees of straight ahead. */
+  private isInFront(spot: FloorVector): boolean {
+    const toX = f(spot.x - this.pos.x), toZ = f(spot.z - this.pos.z);
     const perLength = f(1 / length(toX, toZ));
     const ahead = this.forward;
     return f(f(f(toX * perLength) * ahead.x) + f(f(toZ * perLength) * ahead.z)) >= 0.5;
@@ -199,7 +207,7 @@ export class Player {
   }
 
   /**
-   * Everything solid near a point: rock cells around it, plus door parts. It fills one list that the player keeps and
+   * Everything solid near a point: rock cells around it, furniture, plus door parts. It fills one list that the player keeps and
    * reuses, instead of a new one each call: this runs twice a frame while walking. The list is only valid until the
    * next call. (C#: the same, since T5.)
    */
@@ -208,7 +216,11 @@ export class Player {
     const boxes = this.blockers;
     boxes.length = 0;
     for (let z = cz - 1; z <= cz + 1; z++)
-      for (let x = cx - 1; x <= cx + 1; x++) if (!this.grid.isOpen(x, z)) boxes.push(this.rock(x, z));
+      for (let x = cx - 1; x <= cx + 1; x++) {
+        // Furniture: a box around its items, not the whole cell.
+        const solid = this.grid.isOpen(x, z) ? this.furniture.get(cellKey(x, z)) : this.rock(x, z);
+        if (solid) boxes.push(solid);
+      }
 
     // Doors (an open door panel can reach into the next cell, so look two cells around).
     for (let z = cz - 2; z <= cz + 2; z++) {
@@ -219,6 +231,11 @@ export class Player {
     }
     return boxes;
   }
+}
+
+/** The middle of a cell's floor. */
+function centreOf(cell: GridPoint): FloorVector {
+  return { x: f(cell.x + 0.5), z: f(cell.y + 0.5) };
 }
 
 /** `Vector2.Length()`: each step rounded to a float. */

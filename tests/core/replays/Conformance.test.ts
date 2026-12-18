@@ -16,7 +16,7 @@ import walksText from "../../fixtures/monkey-walks.txt?raw";
 /** The same monkey walk the C# exporter records (tools/FixtureExporter, "W9"). */
 function recordMonkey(seed: number, frames = 1200): Replay {
   const grid = new DungeonGenerator(seed).generate();
-  const doors = new DoorSet(grid), chests = ChestSet.inStartRoom(grid);
+  const doors = new DoorSet(grid), chests = new ChestSet(grid);
   const player = Player.startInFirstRoom(grid, doors, chests);
   const recording = Replay.startRecording({ grid, doors, chests, player });
   const input = new RecordingInput(new RandomInput(seed, frames), recording);

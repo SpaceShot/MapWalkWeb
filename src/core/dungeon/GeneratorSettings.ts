@@ -27,6 +27,16 @@ export interface GeneratorSettings {
   readonly secretDoors: number;
   readonly traps: number;
   readonly pits: number;
+  // Room themes (furniture)
+  /** How many rooms become storerooms (crates, barrels, maybe a table). Never the first room. */
+  readonly storerooms: number;
+  /** How many rooms become shrines, at most: a shrine needs a big, symmetrical room. Never the first room. */
+  readonly shrines: number;
+  // Things left around
+  /** How many chests, at most: one per room, never in the first room or a shrine. */
+  readonly chests: number;
+  /** How many crates stand alone in otherwise empty rooms, at most (the storerooms have their own). */
+  readonly looseCrates: number;
 }
 
 export const DefaultSettings: GeneratorSettings = Object.freeze({
@@ -43,6 +53,10 @@ export const DefaultSettings: GeneratorSettings = Object.freeze({
   secretDoors: 1,
   traps: 1,
   pits: 1,
+  storerooms: 2,
+  shrines: 1,
+  chests: 3,
+  looseCrates: 2,
 });
 
 /** What's wrong with these settings, or undefined if the generator can use them. C#: `FindProblem()`. */
@@ -54,7 +68,8 @@ export function findSettingsProblem(s: GeneratorSettings): string | undefined {
     s.maxRooms < 1 || s.roomAttempts < 1 ? "there must be at least one room and one attempt" :
     // Touching rooms would merge into one open area with two numbers.
     s.minRoomGap < 1 ? "rooms must not touch (minRoomGap at least 1)" :
-    s.extraLoops < 0 || s.secretDoors < 0 || s.traps < 0 || s.pits < 0 ? "counts can't be negative" :
+    s.extraLoops < 0 || s.secretDoors < 0 || s.traps < 0 || s.pits < 0 ||
+      s.storerooms < 0 || s.shrines < 0 || s.chests < 0 || s.looseCrates < 0 ? "counts can't be negative" :
     undefined
   );
 }

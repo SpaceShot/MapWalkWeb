@@ -1,6 +1,7 @@
 import { CellType } from "../dungeon/CellType";
 import { DoorSet } from "../dungeon/DoorSet";
 import type { DungeonGrid } from "../dungeon/DungeonGrid";
+import { Facing, PropKind, RoomTheme } from "../dungeon/Prop";
 import type { Vector3Like } from "../Facing";
 import { DoorLayout } from "./DoorLayout";
 
@@ -17,8 +18,11 @@ export function describeDungeon(grid: DungeonGrid, spawnFormat: "cs" | "web" = "
   lines.push("");
 
   lines.push("Rooms:");
-  for (const r of grid.rooms)
-    lines.push(`  ${String(r.number).padStart(2)}  cells x ${r.x}..${r.right - 1}, y ${r.y}..${r.bottom - 1}   centre X ${F(r.x + r.width / 2)} Z ${F(r.y + r.height / 2)}`);
+  for (const r of grid.rooms) {
+    const theme = grid.themeOf(r);
+    lines.push(`  ${String(r.number).padStart(2)}  cells x ${r.x}..${r.right - 1}, y ${r.y}..${r.bottom - 1}   centre X ${F(r.x + r.width / 2)} Z ${F(r.y + r.height / 2)}` +
+      (theme === RoomTheme.None ? "" : `   ${RoomTheme[theme].toLowerCase()}`));
+  }
   lines.push("");
 
   lines.push("Doors (spawn = stand back from it, facing it):");
@@ -46,6 +50,11 @@ export function describeDungeon(grid: DungeonGrid, spawnFormat: "cs" | "web" = "
       const name = names[grid.get(x, y)];
       if (name !== undefined) lines.push(`  ${name.padEnd(11)} cell (${x}, ${y})   centre X ${F(x + 0.5)} Z ${F(y + 0.5)}`);
     }
+  lines.push("");
+
+  lines.push("Furniture (count x kind, variant, facing):");
+  for (const p of [...grid.props].sort((a, b) => a.cell.y - b.cell.y || a.cell.x - b.cell.x))
+    lines.push(`  ${p.count} x ${PropKind[p.kind].padEnd(6)} v${p.variant}  cell (${p.cell.x}, ${p.cell.y})   facing ${Facing[p.facing].toLowerCase()}`);
   return lines.join("\n") + "\n";
 }
 

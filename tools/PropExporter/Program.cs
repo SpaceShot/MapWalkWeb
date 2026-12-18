@@ -12,13 +12,13 @@ Directory.CreateDirectory(models);
 
 var expected = new Dictionary<string, object>();
 float closedScale = 0;
-foreach (string name in new[] { "Chest_Closed", "Chest_Open", "Crate" }) // the closed chest first: the open one borrows its scale
+foreach (string name in new[] { "Chest_Closed", "Chest_Open", "Crate", "Barrel", "Table", "Altar", "Statue" }) // the closed chest first: the open one borrows its scale
 {
     var scene = new FbxImporter().Import(Path.GetFullPath(Path.Combine(source, name + ".fbx")), new ImporterContext());
     var model = new ModelProcessor().Process(scene, new ProcessorContext()); // all defaults, as in Content.mgcb
     GlbWriter.Write(Path.Combine(models, name + ".glb"), model);
 
-    // What the C# PropRenderer works out for this model, for tests/world/Prop.test.ts. CentreOfFeet is its own code.
+    // What the C# PropRenderer works out for this model, for tests/world/PropRenderer.test.ts. CentreOfFeet is its own code.
     var vertices = new List<Vector3>();
     foreach (var mesh in model.Meshes)
     {
@@ -31,7 +31,11 @@ foreach (string name in new[] { "Chest_Closed", "Chest_Open", "Crate" }) // the 
     }
     var box = BoundingBox.CreateFromPoints(vertices);
     var feet = (Vector3)typeof(PropRenderer).GetMethod("CentreOfFeet", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [vertices, box])!;
-    float width = name == "Crate" ? Tuning.CrateWidth : Tuning.ChestWidth;
+    float width = name switch
+    {
+        "Crate" => Tuning.CrateWidth, "Barrel" => Tuning.BarrelWidth, "Table" => Tuning.TableLength,
+        "Altar" => Tuning.AltarWidth, "Statue" => Tuning.StatueWidth, _ => Tuning.ChestWidth,
+    };
     float scale = name == "Chest_Open" ? closedScale : width / MathF.Max(box.Max.X - box.Min.X, box.Max.Z - box.Min.Z);
     if (name == "Chest_Closed") closedScale = scale;
 

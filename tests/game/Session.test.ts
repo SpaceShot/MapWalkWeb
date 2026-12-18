@@ -12,7 +12,7 @@ import { checkReplayEnd, Session } from "../../src/game/Session";
 
 function newWorld(seed: number): ReplayWorld {
   const grid = new DungeonGenerator(seed).generate();
-  const doors = new DoorSet(grid), chests = ChestSet.inStartRoom(grid);
+  const doors = new DoorSet(grid), chests = new ChestSet(grid);
   return { grid, doors, chests, player: Player.startInFirstRoom(grid, doors, chests) };
 }
 

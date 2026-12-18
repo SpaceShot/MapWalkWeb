@@ -1,5 +1,6 @@
 import { CellType, isOpen } from "./CellType";
-import type { GridPoint } from "./GridPoint";
+import { cellKey, type GridPoint } from "./GridPoint";
+import { RoomTheme, type Prop } from "./Prop";
 import type { Room } from "./Room";
 
 /**
@@ -13,8 +14,43 @@ export class DungeonGrid {
   readonly rooms: Room[] = [];
   private readonly cells: CellType[];
 
+  /** What each themed room is for, by room number. Rooms not in here have no theme. */
+  readonly themes = new Map<number, RoomTheme>();
+  private readonly propList: Prop[] = [];
+  private readonly propAtCell = new Map<number, Prop>(); // by cellKey
+
   constructor(readonly width: number, readonly height: number, readonly seed: number) {
     this.cells = new Array<CellType>(width * height).fill(CellType.Rock); // every cell starts as Rock
+  }
+
+  /** The furniture, in the order it was placed. Not part of the cells: dressing a room never changes its walls. */
+  get props(): readonly Prop[] {
+    return this.propList;
+  }
+
+  addProp(prop: Prop): void {
+    if (this.hasProp(prop.cell.x, prop.cell.y)) throw new Error(`cell (${prop.cell.x}, ${prop.cell.y}) already has furniture`);
+    this.propAtCell.set(cellKey(prop.cell.x, prop.cell.y), prop);
+    this.propList.push(prop);
+  }
+
+  /** Takes back the prop added last (the generator tries a spot, and undoes it if it blocks the way). */
+  removeLastProp(): void {
+    const prop = this.propList.pop();
+    if (prop) this.propAtCell.delete(cellKey(prop.cell.x, prop.cell.y));
+  }
+
+  hasProp(x: number, y: number): boolean {
+    return this.propAtCell.has(cellKey(x, y));
+  }
+
+  /** The furniture in a cell, if any. C#: `TryGetProp`. */
+  propAt(x: number, y: number): Prop | undefined {
+    return this.propAtCell.get(cellKey(x, y));
+  }
+
+  themeOf(room: Room): RoomTheme {
+    return this.themes.get(room.number) ?? RoomTheme.None;
   }
 
   inBounds(x: number, y: number): boolean {

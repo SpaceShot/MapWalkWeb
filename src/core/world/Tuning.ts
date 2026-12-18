@@ -23,6 +23,10 @@ export const Tuning = {
 
   // Props
   chestWidth: 0.4, // the chest's longer side, in cells (about 4 ft)
+  barrelWidth: 0.22, // across the belly (about 2 ft); the model is 1.5 times as tall
+  tableLength: 0.53, // the long side (about 5 ft); the model is half as deep
+  altarWidth: 0.46, // the long side (about 5 ft)
+  statueWidth: 0.23, // its square foot; the model is nearly three times as tall (about 7 ft)
   crateWidth: 0.35, // the crate is a cube, so this is its height too (about as tall as the chest)
 
   // Doors

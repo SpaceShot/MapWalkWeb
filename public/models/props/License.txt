@@ -5,9 +5,9 @@ License: CC0 1.0 Universal (public domain dedication): https://creativecommons.o
 The pack page states the CC0 license; the downloaded pack had no license file of its own.
 Credit is not required, but thanks, Quaternius.
 
-Crate.glb (with its picture, crate_wood.png, inside)
+Crate.glb, Barrel.glb, Table.glb, Altar.glb, Statue.glb (with their pictures inside)
 
-Made in Blender for this project's author, Chris Gomez, by the script make_crate.py in their blender-playground project.
-Not a third-party download.
+Made in Blender for this project's author, Chris Gomez, by scripts in their blender-playground project.
+Not third-party downloads.
 
-All three were converted from the C# game's .fbx files by tools/PropExporter (npm run models).
+All of them were converted from the C# game's .fbx files by tools/PropExporter (npm run models).

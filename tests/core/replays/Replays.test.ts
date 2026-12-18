@@ -37,7 +37,7 @@ describe("the replay files in public/replays", () => {
   });
 
   it("the chest replay ends with the chest open", () => {
-    expect(play("seed42-chest.replay").openChests).toEqual([{ x: 50, y: 2 }]);
+    expect(play("seed42-chest.replay").openChests).toEqual([{ x: 39, y: 5 }]);
   });
 });
 

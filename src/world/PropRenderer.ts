@@ -1,10 +1,10 @@
 import { Group, Mesh, NoColorSpace, Vector3, type MeshStandardMaterial, type Object3D } from "three";
-import type { Vector3Like } from "../core/Facing";
+import type { FloorVector } from "../core/Facing";
 import { createBasicEffectMaterial, type BasicEffectUniforms } from "./BasicEffectMaterial";
 import { measureProp, scaleToWidth } from "./PropFit";
 
 /**
- * One imported model standing on the dungeon floor. C#: `PropRenderer.cs`. A loaded glTF is a small tree, like a
+ * One imported model, ready to stand on the dungeon floor as often as needed. C#: `PropRenderer.cs`. A loaded glTF is a small tree, like a
  * MonoGame Model:
  * ```
  *   MonoGame                                    three.js (from GLTFLoader)
@@ -18,35 +18,39 @@ import { measureProp, scaleToWidth } from "./PropFit";
  *
  * C# multiplies three matrices per mesh per frame (bone * fit * placement). Here the tree does it: the model sits in
  * a group that fits it, inside a group that places it, and three.js multiplies them when it draws.
+ *
+ * C# draws one Model thirty times a frame, changing its World matrix in between. A retained scene needs thirty objects,
+ * so `stand` makes a copy of the tree. The copies share the vertices, pictures and materials: only the placement is new.
  */
-export class Prop {
-  /** Add this to the scene. Its position and rotation are the placement. */
-  readonly object = new Group();
+export class PropRenderer {
+  private readonly fitted = new Group();
   readonly scale: number;
 
   /**
-   * @param size how wide the prop should be, in cells (its longer side on the floor), or another Prop to copy the size
+   * @param size how wide the prop should be, in cells (its longer side on the floor), or another prop to copy the size
    *   of: an open chest's raised lid makes its box bigger, so fitting that box to the same width would shrink the
    *   chest as it opens. The position always comes from its own feet, because the two files disagree on the origin.
    */
-  constructor(model: Object3D, size: number | Prop, lighting: BasicEffectUniforms) {
+  constructor(model: Object3D, size: number | PropRenderer, lighting: BasicEffectUniforms) {
     const measure = measureProp(readVertices(model));
     this.scale = typeof size === "number" ? scaleToWidth(measure, size) : size.scale;
 
-    const fit = new Group();
+    const fit = this.fitted;
     const feet = measure.centreOfFeet;
     fit.scale.setScalar(this.scale);
     fit.position.set(-feet.x * this.scale, -feet.y * this.scale, -feet.z * this.scale); // three scales first, then moves
     fit.add(model);
-    this.object.add(fit);
 
     for (const mesh of meshesOf(model)) mesh.material = lit(mesh.material as MeshStandardMaterial, lighting);
   }
 
-  /** Puts the prop on the floor at `spot`, turned `yaw` radians. */
-  place(spot: Vector3Like, yaw: number): void {
-    this.object.position.set(spot.x, spot.y, spot.z);
-    this.object.rotation.y = yaw;
+  /** A copy standing on the floor at `spot`, turned `yaw` radians; add it to the scene. C#: `Place` and `Draw`. */
+  stand(spot: FloorVector, yaw: number): Group {
+    const placed = new Group();
+    placed.position.set(spot.x, 0, spot.z);
+    placed.rotation.y = yaw;
+    placed.add(this.fitted.clone());
+    return placed;
   }
 }
 

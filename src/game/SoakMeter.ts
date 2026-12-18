@@ -3,6 +3,7 @@ import { DefaultBudget, findProblems } from "../core/performance/PerformanceBudg
 import { soakReport } from "../core/performance/SoakReport";
 
 const WarmupSeconds = 2;
+const WarmupFrames = 120;
 const MaxFrames = 1_000_000; // 8 MB of samples, made once
 
 /**
@@ -10,25 +11,31 @@ const MaxFrames = 1_000_000; // 8 MB of samples, made once
  *
  * The first two seconds aren't measured: the browser is still compiling our JavaScript to machine code (it starts by
  * interpreting it, and compiles what runs often), and the graphics driver is still compiling shaders. Those frames are
- * slow for reasons a player never meets again.
+ * slow for reasons a player never meets again. The warm-up's clock starts at the first frame, not when the page opens:
+ * loading could eat it all on a busy PC. It also needs a minimum number of frames, so a slow PC gets past the first-use
+ * work too.
  */
 export class SoakMeter {
   private readonly stats = new FrameStats(MaxFrames);
-  private readonly started = performance.now();
+  private warmupStarted: number | undefined; // the first frame
+  private measuredFrom: number | undefined; // the first frame after the warm-up
+  private warmupFrames = 0;
 
   constructor(readonly seconds: number) {}
 
-  private get elapsed(): number { return (performance.now() - this.started) / 1000; }
-
   /** True once the warm-up and the measured seconds have both passed. */
-  get isDone(): boolean { return this.elapsed >= WarmupSeconds + this.seconds; }
+  get isDone(): boolean {
+    return this.measuredFrom !== undefined && performance.now() - this.measuredFrom >= this.seconds * 1000;
+  }
 
   /** Runs one frame and times it. */
   measure(frame: () => void): void {
-    const warmedUp = this.elapsed >= WarmupSeconds;
     const start = performance.now();
+    this.warmupStarted ??= start;
+    if (this.measuredFrom === undefined && this.warmupFrames++ >= WarmupFrames && start - this.warmupStarted >= WarmupSeconds * 1000)
+      this.measuredFrom = start;
     frame();
-    if (warmedUp) this.stats.add(performance.now() - start);
+    if (this.measuredFrom !== undefined) this.stats.add(performance.now() - start);
   }
 
   finish(what: string): { ok: boolean; text: string } {

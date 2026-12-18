@@ -72,17 +72,17 @@ title screen can be urgent before a show. The person reporting sets the severity
 > - Chrome 156 · Windows 11, 144 Hz monitor · own build
 >
 > ### Where
-> - Link: `http://localhost:5173/?seed=42&spawnat=49.3,4.5,90`
+> - Link: `http://localhost:5173/?seed=42&spawnat=45.6,25.5,90`
 >
 > ### Steps to reproduce
 > 1. Open the link. The crate is straight ahead.
-> 2. Compare with the C# game: `dotnet run --project src/MapWalk -- 42 --spawnat 49.3 4.5 90`
+> 2. Compare with the C# game: `dotnet run --project src/MapWalk -- 42 --spawnat 45.6 25.5 90`
 >
 > ### Expected
 > The same brown wood. The `Crate` row in `golden.html` should say about 99.5%.
 >
 > ### Actual
-> Almost black wood. The walls and the chest look right.
+> Almost black wood. The walls look right.
 >
 > ### How often
 > Every time.

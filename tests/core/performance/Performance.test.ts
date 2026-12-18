@@ -21,7 +21,7 @@ function gameLogicBytesPerFrame(seed: number, frames = 6000, warmupFrames = 20_0
   const allocated = (): number | undefined => getHeapStatistics().total_allocated_bytes;
   const grid = new DungeonGenerator(seed).generate();
   const doors = new DoorSet(grid);
-  const player = Player.startInFirstRoom(grid, doors, ChestSet.inStartRoom(grid));
+  const player = Player.startInFirstRoom(grid, doors, new ChestSet(grid));
   const animator = new DoorAnimator(grid, doors), torch = new TorchLight(), camera = new FirstPersonCamera();
   const monkey = new RandomInput(seed, warmupFrames + frames);
 

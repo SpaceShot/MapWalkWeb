@@ -4,12 +4,12 @@ Facing is a compass bearing: 0 = north (-Z), 90 = east (+X), 180 = south, 270 = 
 
 Rooms:
    1  cells x 46..52, y 1..4   centre X 49.5 Z 3
-   2  cells x 8..16, y 2..6   centre X 12.5 Z 4.5
+   2  cells x 8..16, y 2..6   centre X 12.5 Z 4.5   shrine
    3  cells x 37..40, y 5..11   centre X 39 Z 8.5
    4  cells x 56..61, y 6..9   centre X 59 Z 8
-   5  cells x 14..18, y 11..17   centre X 16.5 Z 14.5
+   5  cells x 14..18, y 11..17   centre X 16.5 Z 14.5   storeroom
    6  cells x 56..59, y 13..20   centre X 58 Z 17
-   7  cells x 26..29, y 21..27   centre X 28 Z 24.5
+   7  cells x 26..29, y 21..27   centre X 28 Z 24.5   storeroom
    8  cells x 7..14, y 22..25   centre X 11 Z 24
    9  cells x 42..46, y 22..26   centre X 44.5 Z 24.5
   10  cells x 18..22, y 25..28   centre X 20.5 Z 27
@@ -43,3 +43,29 @@ Features:
   Pit         cell (57, 3)   centre X 57.5 Z 3.5
   Trap        cell (24, 8)   centre X 24.5 Z 8.5
   StairsDown  cell (33, 36)   centre X 33.5 Z 36.5
+
+Furniture (count x kind, variant, facing):
+  1 x Statue v0  cell (10, 2)   facing south
+  1 x Statue v0  cell (14, 2)   facing south
+  1 x Statue v0  cell (8, 3)   facing east
+  1 x Altar  v0  cell (8, 4)   facing east
+  1 x Statue v0  cell (8, 5)   facing east
+  1 x Chest  v0  cell (39, 5)   facing south
+  1 x Statue v0  cell (10, 6)   facing north
+  1 x Statue v0  cell (14, 6)   facing north
+  1 x Chest  v0  cell (61, 6)   facing south
+  1 x Crate  v0  cell (17, 11)   facing south
+  1 x Chest  v0  cell (18, 11)   facing south
+  3 x Barrel v0  cell (14, 12)   facing east
+  3 x Barrel v0  cell (14, 13)   facing east
+  1 x Crate  v0  cell (18, 13)   facing west
+  1 x Table  v0  cell (17, 15)   facing east
+  2 x Crate  v0  cell (14, 17)   facing north
+  1 x Barrel v0  cell (17, 17)   facing north
+  2 x Barrel v0  cell (29, 21)   facing south
+  1 x Crate  v0  cell (29, 23)   facing west
+  1 x Crate  v0  cell (46, 25)   facing west
+  2 x Barrel v0  cell (29, 26)   facing west
+  2 x Barrel v0  cell (26, 27)   facing north
+  2 x Crate  v0  cell (27, 27)   facing north
+  1 x Crate  v0  cell (6, 31)   facing east

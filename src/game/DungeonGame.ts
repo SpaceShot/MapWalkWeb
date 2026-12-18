@@ -2,7 +2,6 @@ import { ColorManagement, LinearSRGBColorSpace, PerspectiveCamera, WebGLRenderer
 import { ChestSet } from "../core/dungeon/ChestSet";
 import { DoorSet } from "../core/dungeon/DoorSet";
 import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
-import { crateCell } from "../core/dungeon/StartRoom";
 import type { Replay, ReplayWorld } from "../core/replays/Replay";
 import { writeReplay } from "../core/replays/ReplayFile";
 import { describeState, replayStateOf } from "../core/replays/ReplayState";
@@ -95,7 +94,7 @@ export class DungeonGame implements Game {
     }
     this.props.ready.then(
       () => { this.propsReady = true; },
-      (error: unknown) => { console.error(error); this.say("The chest and crate couldn't be loaded (see the console)."); },
+      (error: unknown) => { console.error(error); this.say("The furniture couldn't be loaded (see the console)."); },
     );
     this.resize();
     window.addEventListener("resize", () => { this.resize(); });
@@ -104,9 +103,9 @@ export class DungeonGame implements Game {
   /** Generates a dungeon and places the player. C#: `NewDungeon`. */
   private newDungeon(seed: number, spawn?: SpawnPoint): void {
     const grid = new DungeonGenerator(seed).generate();
-    const doors = new DoorSet(grid), chests = ChestSet.inStartRoom(grid);
+    const doors = new DoorSet(grid), chests = new ChestSet(grid);
     if (this.options.openDoors) for (const door of doors.doors) doors.setOpen(door, true);
-    if (this.options.openChests) for (const chest of chests.chests) chests.setOpen(chest, true);
+    if (this.options.openChests) for (const { cell } of chests.chests) chests.setOpen(cell, true);
     let player = Player.startInFirstRoom(grid, doors, chests);
     let message = `seed ${seed}`;
     if (spawn) {
@@ -123,7 +122,7 @@ export class DungeonGame implements Game {
     this.doorAnimator = new DoorAnimator(grid, doors);
     this.map = renderMapCanvas(grid);
     this.dungeonRenderer.load(grid, doors.doors);
-    this.props.place(chests, crateCell(grid));
+    this.props.place(grid.props, chests);
     this.say(message);
     document.title = `MapWalk - seed ${grid.seed}`;
   }

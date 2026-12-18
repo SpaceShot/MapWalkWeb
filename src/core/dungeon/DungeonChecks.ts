@@ -3,6 +3,9 @@ import { DungeonGenerator } from "./DungeonGenerator";
 import type { DungeonGrid } from "./DungeonGrid";
 import type { GeneratorSettings } from "./GeneratorSettings";
 import { pointKey, samePoint, type GridPoint } from "./GridPoint";
+import { isNorthSouth, PropKind, RoomTheme } from "./Prop";
+import { footprint } from "./PropLayout";
+import { countCutOffByFurniture, countUnreachable } from "./Reachability";
 
 /**
  * Rules every generated dungeon must follow. C#: `DungeonChecks`. Each `find...` returns a description of the
@@ -15,7 +18,7 @@ export const MinRooms = 4;
 export function checkSeed(seed: number): string | undefined {
   const a = new DungeonGenerator(seed).generate();
   const b = new DungeonGenerator(seed).generate();
-  return !sameCells(a, b) ? "not deterministic" :
+  return !sameCells(a, b) || JSON.stringify(a.props) !== JSON.stringify(b.props) ? "not deterministic" :
     a.rooms.length < MinRooms ? `only ${a.rooms.length} rooms` :
     checkLayout(a);
 }
@@ -23,7 +26,11 @@ export function checkSeed(seed: number): string | undefined {
 /** Every lasting layout rule, in one call. */
 export function checkLayout(grid: DungeonGrid): string | undefined {
   const lost = countUnreachable(grid);
-  return lost > 0 ? `${lost} open cells unreachable` : findDoorNotBetweenAreas(grid) ?? findDeadEndSecretDoor(grid);
+  if (lost > 0) return `${lost} open cells unreachable`;
+  const cutOff = countCutOffByFurniture(grid);
+  return findDoorNotBetweenAreas(grid) ?? findDeadEndSecretDoor(grid) ??
+    (cutOff > 0 ? `furniture cuts off ${cutOff} open cells` : undefined) ??
+    findMisplacedProp(grid) ?? findLopsidedShrine(grid);
 }
 
 export function sameCells(a: DungeonGrid, b: DungeonGrid): boolean {
@@ -33,23 +40,43 @@ export function sameCells(a: DungeonGrid, b: DungeonGrid): boolean {
   return true;
 }
 
-/** Flood fill from the first room's centre, then count open cells it didn't reach. */
-export function countUnreachable(grid: DungeonGrid): number {
-  const first = grid.rooms[0];
-  if (first === undefined) return 0;
-  const seen = new Set<string>([pointKey(first.center)]);
-  const queue: GridPoint[] = [first.center];
-  for (let p = queue.shift(); p !== undefined; p = queue.shift()) {
-    for (const n of neighbours(p)) {
-      if (!grid.isOpen(n.x, n.y) || seen.has(pointKey(n))) continue;
-      seen.add(pointKey(n));
-      queue.push(n);
+/**
+ * Rule: furniture stands on plain floor inside a room (never the first; only chests and crates outside themed rooms),
+ * never next to a way into the room (a door or an open wall), never on the room's number on the map, and fits inside
+ * its cell.
+ */
+export function findMisplacedProp(grid: DungeonGrid): string | undefined {
+  for (const prop of grid.props) {
+    const { x, y } = prop.cell;
+    const name = `${PropKind[prop.kind]} at (${x}, ${y})`;
+    const room = grid.roomAt(x, y), body = footprint(prop);
+    if (room === undefined || room === grid.rooms[0]) return `${name} is in ${room ? "the first room" : "no room"}`;
+    if (grid.themeOf(room) === RoomTheme.None && prop.kind !== PropKind.Chest && prop.kind !== PropKind.Crate) return `${name} is not in a themed room`;
+    if (grid.get(x, y) !== CellType.Floor) return `${name} stands on ${CellType[grid.get(x, y)]}`;
+    if (neighbours(prop.cell).some((n) => !room.contains(n.x, n.y) && grid.isOpen(n.x, n.y))) return `${name} is in a way into room ${room.number}`;
+    if (room.isLabelCell(x, y)) return `${name} covers room ${room.number}'s number on the map`;
+    if (body.minX < x || body.minZ < y || body.maxX > x + 1 || body.maxZ > y + 1) return `${name} sticks out of its cell`;
+  }
+  return undefined;
+}
+
+/**
+ * Rule: a shrine has one altar and at least one pair of statues, and every statue has a twin mirrored across the line
+ * that runs from the altar into the room.
+ */
+export function findLopsidedShrine(grid: DungeonGrid): string | undefined {
+  for (const room of grid.rooms.filter((r) => grid.themeOf(r) === RoomTheme.Shrine)) {
+    const props = grid.props.filter((p) => room.contains(p.cell.x, p.cell.y));
+    const altars = props.filter((p) => p.kind === PropKind.Altar);
+    const statues = props.filter((p) => p.kind === PropKind.Statue).map((p) => p.cell);
+    const [altar] = altars;
+    if (!altar || altars.length !== 1 || statues.length < 2) return `shrine ${room.number} has ${altars.length} altars and ${statues.length} statues`;
+    for (const s of statues) {
+      const twin = isNorthSouth(altar.facing) ? { x: 2 * altar.cell.x - s.x, y: s.y } : { x: s.x, y: 2 * altar.cell.y - s.y };
+      if (samePoint(twin, s) || !statues.some((other) => samePoint(other, twin))) return `the statue at (${s.x}, ${s.y}) in shrine ${room.number} has no twin`;
     }
   }
-  let unreachable = 0;
-  for (let y = 0; y < grid.height; y++)
-    for (let x = 0; x < grid.width; x++) if (grid.isOpen(x, y) && !seen.has(pointKey({ x, y }))) unreachable++;
-  return unreachable;
+  return undefined;
 }
 
 /** Rule: a door is a doorway between two different areas (two rooms, or a room and a corridor). */
@@ -102,6 +129,12 @@ export function findSettingIgnored(grid: DungeonGrid, settings: GeneratorSetting
         default: break;
       }
     }
+  const themed = (theme: RoomTheme): number => [...grid.themes.values()].filter((t) => t === theme).length;
+  const chests = grid.props.filter((p) => p.kind === PropKind.Chest).length;
+  const looseCrates = grid.props.filter((p) => {
+    const room = grid.roomAt(p.cell.x, p.cell.y);
+    return p.kind === PropKind.Crate && room && grid.themeOf(room) === RoomTheme.None;
+  }).length;
   const expectedSecret = Math.min(settings.secretDoors, Math.max(doors - 1, 0));
   return (
     grid.width !== settings.width || grid.height !== settings.height ? `size ${grid.width} x ${grid.height}, asked for ${settings.width} x ${settings.height}` :
@@ -109,6 +142,10 @@ export function findSettingIgnored(grid: DungeonGrid, settings: GeneratorSetting
     secret !== expectedSecret ? `${secret} secret doors out of ${doors} doors, expected ${expectedSecret}` :
     traps > settings.traps ? `${traps} traps, asked for at most ${settings.traps}` :
     pits > settings.pits ? `${pits} pits, asked for at most ${settings.pits}` :
+    themed(RoomTheme.Storeroom) > settings.storerooms ? `more storerooms than the ${settings.storerooms} asked for` :
+    themed(RoomTheme.Shrine) > settings.shrines ? `more shrines than the ${settings.shrines} asked for` :
+    chests > settings.chests ? `more chests than the ${settings.chests} asked for` :
+    looseCrates > settings.looseCrates ? `more loose crates than the ${settings.looseCrates} asked for` :
     undefined
   );
 }

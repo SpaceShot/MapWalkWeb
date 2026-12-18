@@ -25,7 +25,7 @@ export function replayStateOf(player: Player, doors: DoorSet, chests: ChestSet):
   return {
     x: position.x, z: position.z, yaw, pitch,
     openDoors: sorted(doors.doors.filter((d) => doors.isOpen(d))),
-    openChests: sorted(chests.chests.filter((c) => chests.isOpen(c))),
+    openChests: sorted(chests.chests.map((c) => c.cell).filter((c) => chests.isOpen(c))),
   };
 }
 

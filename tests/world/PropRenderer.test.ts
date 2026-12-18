@@ -3,10 +3,14 @@ import { Box3, BoxGeometry, Mesh, MeshStandardMaterial, NoColorSpace, SRGBColorS
 import { describe, expect, it } from "vitest";
 import closedUrl from "../../public/models/props/Chest_Closed.glb?inline";
 import openUrl from "../../public/models/props/Chest_Open.glb?inline";
+import altarUrl from "../../public/models/props/Altar.glb?inline";
+import barrelUrl from "../../public/models/props/Barrel.glb?inline";
 import crateUrl from "../../public/models/props/Crate.glb?inline";
+import statueUrl from "../../public/models/props/Statue.glb?inline";
+import tableUrl from "../../public/models/props/Table.glb?inline";
 import { Tuning } from "../../src/core/world/Tuning";
 import { createDungeonLighting } from "../../src/world/DungeonLighting";
-import { Prop, readVertices } from "../../src/world/Prop";
+import { PropRenderer, readVertices } from "../../src/world/PropRenderer";
 import { measureProp, scaleToWidth } from "../../src/world/PropFit";
 import expected from "../fixtures/props.json";
 
@@ -38,8 +42,11 @@ async function load(dataUrl: string): Promise<GLTF> {
   return new GLTFLoader().parseAsync(result.buffer, "");
 }
 
-const files = { Chest_Closed: closedUrl, Chest_Open: openUrl, Crate: crateUrl };
-const widths = { Chest_Closed: Tuning.chestWidth, Chest_Open: Tuning.chestWidth, Crate: Tuning.crateWidth };
+const files = { Chest_Closed: closedUrl, Chest_Open: openUrl, Crate: crateUrl, Barrel: barrelUrl, Table: tableUrl, Altar: altarUrl, Statue: statueUrl };
+const widths = {
+  Chest_Closed: Tuning.chestWidth, Chest_Open: Tuning.chestWidth, Crate: Tuning.crateWidth, Barrel: Tuning.barrelWidth,
+  Table: Tuning.tableLength, Altar: Tuning.altarWidth, Statue: Tuning.statueWidth,
+};
 
 describe.each(Object.keys(files) as (keyof typeof files)[])("%s, as the C# content pipeline built it", (name) => {
   const want = expected[name];
@@ -77,33 +84,45 @@ describe("props in the dungeon", () => {
   const lighting = createDungeonLighting();
 
   it("the open chest is the closed chest's size, and both stand with their feet on the same spot", async () => {
-    const closed = new Prop((await load(closedUrl)).scene, Tuning.chestWidth, lighting);
-    const open = new Prop((await load(openUrl)).scene, closed, lighting);
+    const closed = new PropRenderer((await load(closedUrl)).scene, Tuning.chestWidth, lighting);
+    const open = new PropRenderer((await load(openUrl)).scene, closed, lighting);
     expect(open.scale).toBe(closed.scale);
+    const spot = { x: 10.5, z: 20.5 };
     for (const prop of [closed, open]) {
-      prop.place({ x: 10.5, y: 0, z: 20.5 }, -Math.PI / 2);
-      const { centreOfFeet } = measureProp(readVertices(prop.object));
+      const { centreOfFeet } = measureProp(readVertices(prop.stand(spot, -Math.PI / 2)));
       expect(centreOfFeet.x).toBeCloseTo(10.5, 4);
       expect(centreOfFeet.y).toBeCloseTo(0, 4);
       expect(centreOfFeet.z).toBeCloseTo(20.5, 4);
     }
     // The raised lid really makes the box taller: we are looking at two poses, not the same file twice.
-    const height = (p: Prop): number => { const b = new Box3().setFromObject(p.object); return b.max.y - b.min.y; };
+    const height = (p: PropRenderer): number => { const b = new Box3().setFromObject(p.stand(spot, 0)); return b.max.y - b.min.y; };
     expect(height(open)).toBeGreaterThan(height(closed) * 1.3);
   });
 
   it("stands in the dungeon's own light: every part's material uses the shared settings", async () => {
-    const prop = new Prop((await load(crateUrl)).scene, Tuning.crateWidth, lighting);
-    prop.object.traverse((o) => {
+    const prop = new PropRenderer((await load(crateUrl)).scene, Tuning.crateWidth, lighting);
+    prop.stand({ x: 0, z: 0 }, 0).traverse((o) => {
       if (o instanceof Mesh) expect(((o as Mesh).material as ShaderMaterial).uniforms.ambient).toBe(lighting.ambient);
     });
+  });
+
+  it("ten barrels share one barrel's vertices and material: only the place is new", async () => {
+    const barrel = new PropRenderer((await load(barrelUrl)).scene, Tuning.barrelWidth, lighting);
+    const meshOf = (x: number): Mesh => {
+      const found: Mesh[] = [];
+      barrel.stand({ x, z: 0 }, 0).traverse((o) => { if (o instanceof Mesh) found.push(o as Mesh); });
+      return found[0] ?? new Mesh();
+    };
+    const a = meshOf(1), b = meshOf(2);
+    expect(a).not.toBe(b);
+    expect([a.geometry === b.geometry, a.material === b.material]).toEqual([true, true]);
   });
 
   it("uses a picture's numbers as they are: the loader marks it sRGB, and that would darken it", () => {
     const picture = new Texture();
     picture.colorSpace = SRGBColorSpace;
     const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ map: picture }));
-    new Prop(mesh, 1, lighting);
+    new PropRenderer(mesh, 1, lighting);
     expect(picture.colorSpace).toBe(NoColorSpace);
     expect((mesh.material as unknown as ShaderMaterial).uniforms.map?.value).toBe(picture);
   });

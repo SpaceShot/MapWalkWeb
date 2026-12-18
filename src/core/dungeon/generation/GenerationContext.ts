@@ -1,11 +1,12 @@
-import type { DotNetRandom } from "../../DotNetRandom";
+import { DotNetRandom } from "../../DotNetRandom";
 import type { DungeonGrid } from "../DungeonGrid";
 import type { GeneratorSettings } from "../GeneratorSettings";
 import { pointKey, type GridPoint } from "../GridPoint";
 import type { Room } from "../Room";
+import { stableHash } from "./StableHash";
 
 /**
- * What the stages share while one dungeon is being built: the grid, the settings, the one random number
+ * What the stages share while one dungeon is being built: the grid, the settings, the shared random number
  * generator, and notes one stage leaves for a later one. C#: `GenerationContext`.
  */
 export class GenerationContext {
@@ -21,10 +22,21 @@ export class GenerationContext {
   constructor(
     readonly grid: DungeonGrid,
     readonly settings: GeneratorSettings,
-    /** The only source of randomness. A stage must never create its own. */
+    /**
+     * The random numbers the layout stages (rooms, corridors, doors, stairs, hazards) take turns drawing from. One
+     * extra draw in an early stage changes everything after it. Never use Math.random in a stage.
+     */
     readonly random: DotNetRandom,
   ) {
     this.corridor = new Uint8Array(grid.width * grid.height);
+  }
+
+  /**
+   * A separate stream of random numbers for one job, made from the seed and the job's name. Stages that only decorate
+   * (furniture) use one, so changing how they roll can never move a wall.
+   */
+  stream(name: string): DotNetRandom {
+    return new DotNetRandom(stableHash(this.grid.seed, name));
   }
 
   get rooms(): Room[] {

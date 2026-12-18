@@ -20,6 +20,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 9. Step W8: A proper browser game
 10. Step W9: Let the computer play (recording, replays, budgets, QA)
 11. Step W10: Props, the chest and the crate
+12. Step W11: Furniture: storerooms, shrines and treasure
 
 ---
 
@@ -1159,7 +1160,7 @@ also export `.glb` directly, and for a web-only game that's what you'd do.
 | `Content.Load` blocks until it's read | `loadAsync` returns a promise: it comes over the network |
 | the crate's picture is a second `.xnb` | the picture (a PNG) is inside the file |
 
-### 11.2 What the loader gives you (`src/world/Prop.ts`)
+### 11.2 What the loader gives you (`src/world/PropRenderer.ts`)
 
 ```
    MonoGame                                    three.js
@@ -1219,7 +1220,8 @@ moment later. Two consequences:
 
 ### 11.6 Checking it
 
-- `/?seed=42&spawnat=49.3,2.5,90` stands in front of the chest: press Space a few times. `4.5` instead of `2.5` is the crate.
+- `/?seed=42&spawnat=39.5,6.4,0` stands in front of a chest: press Space a few times. `45.6,25.5,90` is a crate. (Until
+  W11 both stood in the first room.)
 - `/?replay=seed42-chest` opens, closes and opens it. `&openchests` starts with it open.
 - `golden.html` has two new views. After `npm run golden:images`:
 
@@ -1229,7 +1231,7 @@ moment later. Two consequences:
 | Chest_Open | 99.6% | 0.46/255 |
 | Crate | 99.5% | 0.48/255 |
 
-Known gaps, the same as in the C# game: you can walk through both props, they aren't on the map, and their place is a
+Known gaps, the same as in the C# game (closed in W11 and W12): you can walk through both props, they aren't on the map, and their place is a
 fixed rule and not part of the generator.
 
 ### 11.7 Episode notes
@@ -1254,3 +1256,133 @@ add compression (Draco or meshopt for shapes, KTX2 for pictures), because player
 3. Delete the `NoColorSpace` line and compare with the C# game. Run `npm test`: a test has an opinion too.
 4. Open the chest with Space. Then make the open model fit its own box, and watch the chest shrink.
 5. `golden.html`: the numbers next to the C# pictures.
+
+---
+
+## 12. Step W11: Furniture: storerooms, shrines and treasure
+
+**Goal:** rooms that tell a story. Two storerooms with crates and barrels, one shrine with an altar and statues, one to
+three chests and a couple of crates someone left behind. All of it comes from the seed, and you bump into it. It
+mirrors the C# steps R1, R2 and R2b.
+
+### 12.1 Furniture isn't part of the walls
+
+A cell is still rock, floor, door and so on. Furniture is a second list next to the cells: `grid.props`.
+
+```
+  DungeonGrid
+   ├─ cells    what the dungeon is made of      rock, floor, door, stairs, trap, pit
+   ├─ rooms    where the rooms are
+   ├─ themes   what a room is for               5 -> Storeroom, 2 -> Shrine
+   └─ props    what stands in it                { kind: Barrel, cell: (14, 13), facing: East, count: 3, variant: 0 }
+```
+
+One `Prop` is one *cell* of furniture: `count` says how many barrels stand there in a row. It holds no sizes and no
+models. `PropLayout.ts` turns it into places and one collision box, and both the rules and the 3D world ask that one
+file. So the barrel you see and the barrel you bump into can't drift apart.
+
+### 12.2 One seed, several streams of random numbers
+
+Until now every stage drew from one `DotNetRandom`. If the generator rolls one more number for a barrel, every roll
+after it changes, and so does every dungeon. The furniture stages get their own numbers:
+
+```
+  seed 42 ─┬─► DotNetRandom(42) ─────────────────► rooms, corridors, doors, stairs, hazards
+           ├─► stableHash(42, "dressing") ───────► storerooms
+           ├─► stableHash(42, "chests") ─────────► chests
+           ├─► stableHash(42, "loose crates") ───► loose crates
+           └─► (nothing: the shrine rolls no dice) the room's shape decides
+```
+
+Changing how barrels are rolled can't move a wall or a chest, because they never see each other's numbers. Tests hold us
+to it: 200 dungeons have the same cells with and without furniture, and six loose crates leave every chest in place.
+
+**The trap: multiplying like C#.** `stableHash` is FNV-1a, which multiplies 32-bit numbers and lets them wrap around. In
+C# that's just `uint`. A JavaScript number is a double, exact to 53 bits, so the product would lose its last digits, the
+very ones the hash needs. `Math.imul(a, b)` multiplies as a 32-bit processor does, and `| 0` is the cast to `int`. Two
+pinned values, the same as in the C# test, would catch it.
+
+### 12.3 Three stages
+
+| Stage | What it does |
+|---|---|
+| `DressingStage.ts` | picks two rooms, shuffles the places along their walls and fills about 40% with crates or barrels; maybe a table in the middle |
+| `ShrineStage.ts` | takes the biggest room left that can be symmetrical: an altar in the middle of a wall, statues in mirrored pairs |
+| `TreasureStage.ts` | chests (one per room, never in a shrine), then loose crates in rooms that are still empty |
+
+The rules they share are in `Furnishing.ts`: plain floor only, never in front of a door, never on the corner where the
+map writes the room's number.
+
+**Furniture must never lock you in.** The way to be sure is to try it: place the piece, flood-fill the dungeon, and take
+the piece back if some floor can't be reached any more.
+
+```
+  tryPlace:   add ─► flood fill ─► all floor still reached?  yes: keep it    no: take it back
+```
+
+That's two fills of an 80 x 60 grid for each piece tried, thousands of cells each. The first version here kept visited
+cells in a `Set` of text keys like `"14,13"`, and a dungeon took 8.5 ms. With one number per cell in a `Uint8Array` it
+takes about 3 ms. Text keys are fine for something you do once; in an inner loop, use an array and an index.
+
+### 12.4 Bumping into it
+
+`Player.blockersNear` already collected a box for each rock cell around you. Now an open cell can add a box too, the
+furniture's footprint, and the rest of the collision code doesn't know the difference: you slide along a row of barrels
+as you slide along a wall.
+
+A chest stands against its wall, not in the middle of its cell. So Space measures to where the chest *stands*. Measured to
+the middle of the cell, a player pressed right up against the chest would have it "behind" them, and nothing would open.
+
+### 12.5 Thirty barrels, one model
+
+```
+   MonoGame (immediate)                          three.js (retained)
+   foreach (var spot in spots)                   once per dungeon:
+       barrel.Draw(spot, yaw)   every frame        group.add(barrel.stand(spot, yaw))     a copy of the *tree*
+                                                          │
+                                                          └─► the same geometry, the same material, a new position
+```
+
+In C# one `Model` is drawn thirty times a frame with a different World matrix. In three.js an object can be in only one
+place, so each barrel needs its own. `clone()` copies the small objects that hold the transforms and *shares* the heavy
+parts, the vertices and the picture. (Thousands of them would call for `InstancedMesh`: one draw call for all.)
+
+Pressing R calls `group.clear()` and builds new copies. Nothing is disposed, because the models stay loaded.
+
+### 12.6 Checking it
+
+- `/?seed=42&spawnat=16.5,16.4,320` a storeroom, `12,4.5,270` the shrine, `39.5,6.4,0` a chest, `45.6,25.5,90` a loose crate.
+- `furniture-1-500.txt` lists every piece of 500 dungeons, written by the C# generator, in the order it was placed.
+  `prop-layout.txt` has every item's place, turn and collision box, compared to the last bit.
+- 200 monkeys still walk the same path in both games. 53 of them end somewhere else than before, because they now
+  bump into things. In both games it's the same somewhere else.
+- `golden.html`: the storeroom and the shrine have 99.4% of pixels within 8/255 of the C# pictures. Keep that page
+  visible: a hidden page gets no frames, so its replay never ends.
+
+### 12.7 Episode notes
+
+**Title idea:** "Same seed, same barrels."
+
+**Before:** bare rooms, with one chest and one crate by the stairs. **After:** rooms with a purpose, and you can't walk
+through them.
+
+**The lessons:**
+1. *Give each job its own random numbers.* Then tomorrow's change can't move yesterday's walls.
+2. *Try it, check it, take it back* is often simpler than working out in advance what's allowed.
+3. *One source for sizes.* What you see and what you bump into come from the same file.
+4. *In a retained library you copy the placement, not the model.*
+
+**The MonoGame comparison:** the same `Model` drawn in a loop, against a tree of copies that share their vertices.
+
+**Industry parallel:** Minecraft gives its world features separate random streams for the same reason, and "place, test,
+undo" is how many level generators keep a level solvable.
+
+**Try it:** press R a few times and look for the shrine. Then break it: in `GenerationContext.ts` make `stream` return
+`this.random`, run `npm test`, and see which tests notice.
+
+**Show running order (suggestion):**
+1. The bare dungeon from last time, then the storeroom and the shrine.
+2. `grid.props` next to the cells: furniture is a list, not a kind of wall.
+3. One extra `random.next()` in an early stage: every wall moves. Then the same in the storeroom stage: none does.
+4. The slow flood fill and the fast one, with the numbers.
+5. `golden.html`, and the 500 dungeons that match the C# game.

@@ -54,7 +54,7 @@ export class Replay {
     const grid = new DungeonGenerator(this.seed).generate();
     const doors = new DoorSet(grid);
     for (const door of start.openDoors) doors.setOpen(door, true);
-    const chests = ChestSet.inStartRoom(grid);
+    const chests = new ChestSet(grid);
     for (const chest of start.openChests) chests.setOpen(chest, true);
     const player = new Player(grid, doors, { x: start.x, z: start.z }, start.yaw, chests);
     player.look(0, start.pitch);
