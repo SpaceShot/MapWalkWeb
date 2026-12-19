@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes tests/fixtures/stances.json from the C# goblin branch's own code: when the goblin archer changes weapons,
+       and how he is posed while he does. Run: npm run fixtures:goblin -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\.csharp\goblin-src\src\MapWalk.Core\**\*.cs" Exclude="..\.csharp\goblin-src\src\MapWalk.Core\obj\**;..\.csharp\goblin-src\src\MapWalk.Core\bin\**" LinkBase="MapWalk.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+    <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
+  </ItemGroup>
+</Project>

@@ -5,7 +5,7 @@ import type { Skeleton } from "./Skeleton";
 const f = Math.fround; // the C# Animator keeps its clock in float
 
 /**
- * Plays clips on one character: keeps the clip time, loops it, and cross-fades when the clip changes (for
+ * Plays clips on one character: keeps the clip time, loops it (or plays it once and holds the last frame), and cross-fades when the clip changes (for
  * `fadeSeconds` both poses are sampled and blended, so Idle melts into Walk instead of snapping). C#: `Animator.cs`.
  * Each character gets its own Animator; they share the Skeleton and clips.
  *
@@ -19,6 +19,8 @@ export class Animator {
   private readonly fromPose: BoneTransform[];
   private from: AnimationClip | undefined;
   private fromTime = 0;
+  private loops = true;
+  private fromLoops = true;
   private fade = 1; // 1 = fully on the current clip
   private clipValue: AnimationClip | undefined;
   private timeValue = 0;
@@ -37,10 +39,14 @@ export class Animator {
   /** The last pose computed by `update`, one entry per skeleton node. */
   get pose(): readonly BoneTransform[] { return this.poseValue; }
 
-  play(clip: AnimationClip): void {
+  /** True once a clip that doesn't loop has reached its last frame. */
+  get finished(): boolean { return this.clipValue !== undefined && !this.loops && this.timeValue >= this.clipValue.duration; }
+
+  /** `loop` false: play once, then hold the last frame. */
+  play(clip: AnimationClip, loop = true): void {
     if (clip === this.clipValue) return;
-    [this.from, this.fromTime] = [this.clipValue, this.timeValue];
-    this.clipValue = clip;
+    [this.from, this.fromTime, this.fromLoops] = [this.clipValue, this.timeValue, this.loops];
+    [this.clipValue, this.loops] = [clip, loop];
     this.timeValue = 0;
     this.fade = this.from === undefined ? 1 : 0;
   }
@@ -48,13 +54,13 @@ export class Animator {
   update(seconds: number): void {
     const clip = this.clipValue;
     if (!clip) return;
-    this.timeValue = loop(f(this.timeValue + f(seconds * this.speed)), clip.duration);
+    this.timeValue = advance(f(this.timeValue + f(seconds * this.speed)), clip.duration, this.loops);
     this.reset(this.poseValue);
     clip.sample(this.timeValue, this.poseValue);
 
     if (this.fade < 1 && this.from) {
       this.fade = Math.min(1, f(this.fade + f(seconds / Animator.fadeSeconds)));
-      this.fromTime = loop(f(this.fromTime + f(seconds * this.speed)), this.from.duration);
+      this.fromTime = advance(f(this.fromTime + f(seconds * this.speed)), this.from.duration, this.fromLoops);
       this.reset(this.fromPose);
       this.from.sample(this.fromTime, this.fromPose);
       for (let i = 0; i < this.poseValue.length; i++)
@@ -67,6 +73,7 @@ export class Animator {
   }
 }
 
-function loop(time: number, duration: number): number {
-  return duration <= 0 ? 0 : f(time % duration);
+function advance(time: number, duration: number, loop: boolean): number {
+  if (duration <= 0) return 0;
+  return loop ? f(time % duration) : Math.min(time, duration);
 }

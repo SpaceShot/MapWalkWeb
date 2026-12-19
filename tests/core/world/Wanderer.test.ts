@@ -56,6 +56,21 @@ describe("a wanderer (C#: Wanderer)", () => {
     expect(problems).toEqual([]);
   });
 
+  it("stands still for as long as it says (200 dungeons)", () => { // the archer counts on it before he changes weapons
+    for (const seed of seeds) {
+      const grid = new DungeonGenerator(seed).generate();
+      const wanderer = new Wanderer(grid, new DoorSet(grid), centre(grid, 0), seed);
+      let promised = 0, broken = -1;
+      for (let frame = 0; frame < 120 * 60 && broken < 0; frame++) {
+        wanderer.update(StepSeconds);
+        promised -= StepSeconds;
+        if (promised > 0.01 && wanderer.walking) broken = frame;
+        promised = Math.max(promised, wanderer.standsFor);
+      }
+      expect(broken, `seed ${seed}: walks off early, at this frame`).toBe(-1);
+    }
+  });
+
   it("does open doors: ten minutes in seed 42", () => { // the test above would also pass for one that never leaves its room
     const grid = new DungeonGenerator(42).generate(), doors = new DoorSet(grid);
     const wanderer = new Wanderer(grid, doors, centre(grid, 0), 1);

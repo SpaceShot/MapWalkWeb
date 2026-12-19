@@ -56,6 +56,8 @@ export class Wanderer {
   get yaw(): number { return this.yawValue; }
   /** True while walking (the game plays "walk"), false while standing (the game plays "idle"). */
   get walking(): boolean { return this.walkingValue; }
+  /** How many more seconds it will stand still, as far as it has decided. 0 while walking. */
+  get standsFor(): number { return this.walkingValue ? 0 : Math.max(0, this.wait); }
   get cell(): GridPoint { return { x: Math.floor(this.positionValue.x), y: Math.floor(this.positionValue.z) }; }
 
   /** Wanderers walk on floor, stairs and doors, never into rock, a secret door, a trap, a pit or furniture. */

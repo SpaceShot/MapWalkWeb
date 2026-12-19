@@ -59,7 +59,7 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | `&map` | `--map` | Start on the full map |
 | `&opendoors` | `--opendoors` | Every door starts open |
 | `&openchests` | `--openchests` | Every chest starts open |
-| `&npcs=3` | `--npcs 3` | How many wandering characters: a knight, then goblins and zombies in turn (default 5, at most 50, 0 for none). None with `&shot` unless you ask. A recording remembers how many there were, so `?replay=` ignores this |
+| `&npcs=3` | `--npcs 3` | How many wandering characters: a knight, a goblin rogue, fighter, mage and archer, then zombies and more goblins (default 5, at most 50, 0 for none). None with `&shot` unless you ask. A recording remembers how many there were, so `?replay=` ignores this |
 | `&record` | `--record walk.replay` | Keep every frame you play; the pause screen then has "Save recording" |
 | `/?replay=seed42-chest` | `--replay walk.replay` | Watch a replay from `public/replays/` (also there: `seed42-secret-door`) and check where it ends |
 | `&soak=60` | `--soak 60` | A monkey plays for 60 seconds as fast as the PC can, then a report on the frame times |
@@ -100,7 +100,7 @@ For a planned playtest there's [a checklist](docs/qa/PLAYTEST-CHECKLIST.md).
 | `props/Chest_Closed.glb`, `props/Chest_Open.glb` | [Quaternius](https://quaternius.com/packs/ultimaterpg.html), "Ultimate RPG Pack" | CC0 (public domain) |
 | `props/`: `Crate.glb`, `Barrel.glb`, `Table.glb`, `Altar.glb`, `Statue.glb` | Chris Gomez, made in Blender for this project | part of this project |
 | `kenney-mini/`: the knight and the zombie | [Kenney](https://kenney.nl/assets/mini-characters), "Mini Characters 2.0" | CC0 (public domain) |
-| `goblin/character-goblin.glb` | Chris Gomez, made for MapWalk by a Blender script | part of this project |
+| `goblin/`: the rogue, fighter, mage and archer | Chris Gomez, made for MapWalk by Blender scripts | part of this project |
 
 Every other picture in the game is drawn by its code.
 

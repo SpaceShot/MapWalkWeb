@@ -1,6 +1,9 @@
 import { Mesh, Scene } from "three";
 import { describe, expect, it } from "vitest";
-import goblinFile from "../../public/models/goblin/character-goblin.glb?inline";
+import archerFile from "../../public/models/goblin/character-goblin-archer.glb?inline";
+import fighterFile from "../../public/models/goblin/character-goblin-fighter.glb?inline";
+import mageFile from "../../public/models/goblin/character-goblin-mage.glb?inline";
+import rogueFile from "../../public/models/goblin/character-goblin.glb?inline";
 import knightFile from "../../public/models/kenney-mini/character-knight.glb?inline";
 import zombieFile from "../../public/models/kenney-mini/character-zombie.glb?inline";
 import { DoorSet } from "../../src/core/dungeon/DoorSet";
@@ -19,17 +22,16 @@ function crowd(seed: number, count: number): Wanderer[] {
   const grid = new DungeonGenerator(seed).generate(), doors = new DoorSet(grid);
   return createCrowd(grid, doors, Player.startInFirstRoom(grid, doors), count);
 }
-const model = async (file: string, height: number): Promise<CharacterModel> =>
-  new CharacterModel(loadGlb("model", await (await fetch(file)).arrayBuffer()), [], height);
-const allModels = async (): Promise<Record<"knight" | "zombie" | "goblin", CharacterModel>> =>
-  ({ knight: await model(knightFile, 0.5), zombie: await model(zombieFile, 0.5), goblin: await model(goblinFile, 0.42) });
+const files = { knight: knightFile, zombie: zombieFile, rogue: rogueFile, fighter: fighterFile, mage: mageFile, archer: archerFile };
+const allModels = (): Promise<CharacterModel[]> => Promise.all(Object.entries(files).map(async ([name, file]) =>
+  new CharacterModel(loadGlb(name, await (await fetch(file)).arrayBuffer()), [], 0.5)));
 const places = (bodies: readonly Wanderer[]): number[][] => bodies.map((b) => [b.position.x, b.position.z, b.yaw]);
 const meshes = (scene: Scene): Mesh[] => scene.children.filter((c): c is Mesh => c instanceof Mesh && c.visible);
 
 describe("characters", () => {
   it("walk the same way however long their models take to load", async () => {
     const late = crowd(42, 5), expected = crowd(42, 5), scene = new Scene();
-    let arrive: (models: Awaited<ReturnType<typeof allModels>>) => void = () => undefined;
+    let arrive: (models: CharacterModel[]) => void = () => undefined;
     const characters = new Characters(scene, createBasicEffectUniforms(), new Promise((resolve) => { arrive = resolve; }));
     characters.show(late);
     for (let frame = 0; frame < 1800; frame++) {
@@ -58,12 +60,12 @@ describe("characters", () => {
     expect([first.length, meshes(scene).length, scene.children.length]).toEqual([5, 0, 5]);
   });
 
-  it("the first is the knight, then goblins and zombies in turn", async () => {
+  it("the first is the knight, then the goblin squad, then two zombies, then round again", async () => {
     const scene = new Scene(), models = await allModels();
     const characters = new Characters(scene, createBasicEffectUniforms(), Promise.resolve(models));
     await characters.ready;
-    characters.show(crowd(42, 5));
-    const names = new Map(Object.entries(models).map(([name, { geometry }]) => [geometry as unknown, name]));
-    expect(meshes(scene).map((m) => names.get(m.geometry))).toEqual(["knight", "goblin", "zombie", "goblin", "zombie"]);
+    characters.show(crowd(42, 9));
+    const names = new Map(models.map(({ geometry, data }) => [geometry as unknown, data.name]));
+    expect(meshes(scene).map((m) => names.get(m.geometry))).toEqual(["knight", "rogue", "fighter", "mage", "archer", "zombie", "zombie", "rogue", "fighter"]);
   });
 });

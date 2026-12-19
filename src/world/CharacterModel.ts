@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, NearestFilter, NoColorSpace, RGBAFormat, Texture, ClampToEdgeWrapping } from "three";
-import type { AnimationClip } from "../core/models/AnimationClip";
 import { loadGlb } from "../core/models/GltfLoader";
 import type { ModelData, ModelImage, ModelPart } from "../core/models/ModelData";
+import { findStances, type Stance } from "../core/models/StancePlayer";
 import type { Mat4 } from "../core/models/XnaMath";
 
 /**
@@ -22,8 +22,7 @@ export class CharacterModel {
   readonly feetOffset: number;
 
   // Looked up once, here: searching by name is too slow to do for every character in every frame.
-  readonly walk: AnimationClip | undefined;
-  readonly idle: AnimationClip | undefined;
+  readonly stances: readonly Stance[];
 
   /** Scratch space for posing one character, reused for each one (so posing makes less garbage). */
   readonly nodeMatrices: Mat4[];
@@ -45,8 +44,7 @@ export class CharacterModel {
     const height = bounds.max.y - bounds.min.y;
     this.scale = height > 0 ? heightInCells / height : 1;
     this.feetOffset = -bounds.min.y;
-    this.walk = data.findClip("walk");
-    this.idle = data.findClip("idle");
+    this.stances = findStances(data);
     this.nodeMatrices = data.skeleton.makeWorldScratch();
   }
 

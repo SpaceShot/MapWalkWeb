@@ -3,6 +3,9 @@ import { Animator } from "../../../src/core/models/Animator";
 import { loadGlb } from "../../../src/core/models/GltfLoader";
 import type { ModelData } from "../../../src/core/models/ModelData";
 import knightFile from "../../../public/models/kenney-mini/character-knight.glb?inline";
+import archerFile from "../../../public/models/goblin/character-goblin-archer.glb?inline";
+import fighterFile from "../../../public/models/goblin/character-goblin-fighter.glb?inline";
+import mageFile from "../../../public/models/goblin/character-goblin-mage.glb?inline";
 import goblinFile from "../../../public/models/goblin/character-goblin.glb?inline";
 import zombieFile from "../../../public/models/kenney-mini/character-zombie.glb?inline";
 import goblin from "../../fixtures/goblin.json";
@@ -24,6 +27,9 @@ const models: Record<string, ModelData> = {
   "character-knight.glb": loadGlb("character-knight", bytes(knightFile)),
   "character-zombie.glb": loadGlb("character-zombie", bytes(zombieFile)),
   "character-goblin.glb": loadGlb("character-goblin", bytes(goblinFile)),
+  "character-goblin-fighter.glb": loadGlb("character-goblin-fighter", bytes(fighterFile)),
+  "character-goblin-mage.glb": loadGlb("character-goblin-mage", bytes(mageFile)),
+  "character-goblin-archer.glb": loadGlb("character-goblin-archer", bytes(archerFile)),
 };
 
 const close = (actual: ArrayLike<number>, expected: ArrayLike<number>, digits = 4): void => {
@@ -56,10 +62,10 @@ describe.each(fixtures)("$file, as the C# loader read it", (expected) => {
     });
     expect(model.parts.map((x) => [x.startIndex, x.indexCount, x.image, ...x.baseColor]))
       .toEqual(expected.parts.map((x) => [x.StartIndex, x.IndexCount, x.Image, ...x.color]));
-    // Kenney's files name a picture next to them (the C# loader read the same one: 10,852 bytes); the goblin's is inside.
+    // Kenney's files name a picture next to them (the C# loader read the same one: 10,852 bytes); the goblins' are inside.
     expect(model.images.map((image) => "uri" in image ? image.uri : image.bytes.length))
-      .toEqual(expected.file === "character-goblin.glb" ? expected.images : ["Textures/colormap.png"]);
-    if (expected.file !== "character-goblin.glb") expect(expected.images).toEqual([10852]);
+      .toEqual(expected.file.includes("goblin") ? expected.images : ["Textures/colormap.png"]);
+    if (!expected.file.includes("goblin")) expect(expected.images).toEqual([10852]);
   });
 
   it("has the same skeleton", () => {
@@ -126,7 +132,7 @@ describe("every character fits the rules (C#: CharacterAssetTests)", () => {
       for (const j of model.joints.subarray(i * 4, i * 4 + 4)) expect(j).toBeLessThan(model.skeleton.joints.length);
     }
     for (const part of model.parts) expect(part.image).toBeLessThan(model.images.length);
-    if (model.name !== "character-goblin") expect(model.parts).toHaveLength(2); // Kenney's body and head: the head has its own skin, and must not be dropped
+    if (!model.name.includes("goblin")) expect(model.parts).toHaveLength(2); // Kenney's body and head: the head has its own skin, and must not be dropped
     const rest = model.restBounds();
     expect(rest.max.y - rest.min.y).toBeGreaterThan(0.1); // meters: a person-sized thing, not cm or km
     expect(rest.max.y - rest.min.y).toBeLessThan(3);
