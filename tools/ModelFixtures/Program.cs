@@ -1,5 +1,5 @@
 // The animated characters as the C# code sees them: what its glTF loader reads, and the poses its Animator computes
-// (as skin matrices). Usage: dotnet run --project tools/ModelFixtures -- <output folder> [C# repo]
+// (as skin matrices). Usage: dotnet run --project tools/ModelFixtures -- <output file> <C# repo> <model files in assets/models...>
 using System.Globalization;
 using System.Text.Json;
 using MapWalk.Models;
@@ -7,14 +7,14 @@ using Microsoft.Xna.Framework;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-string output = args.Length > 0 ? args[0] : "tests/fixtures";
-string repo = args.Length > 1 ? args[1] : Path.Combine("..", "MapWalk");
+string output = args[0], repo = args[1];
 var json = new JsonSerializerOptions { WriteIndented = false };
 
 var models = new List<object>();
-foreach (var file in new[] { "character-knight.glb", "character-zombie.glb" })
+foreach (string path in args[2..])
 {
-    var model = GltfLoader.Load(Path.Combine(repo, "assets", "models", "kenney-mini", file));
+    string file = Path.GetFileName(path);
+    var model = GltfLoader.Load(Path.Combine(repo, "assets", "models", path));
     var skeleton = model.Skeleton;
     var rest = model.RestBounds();
 
@@ -63,8 +63,8 @@ foreach (var file in new[] { "character-knight.glb", "character-zombie.glb" })
         poses,
     });
 }
-File.WriteAllText(Path.Combine(output, "models.json"), JsonSerializer.Serialize(models, json) + "\n");
-Console.WriteLine("  models.json");
+File.WriteAllText(output, JsonSerializer.Serialize(models, json) + "\n");
+Console.WriteLine($"  {Path.GetFileName(output)}");
 
 static float[] V(Vector3 v) => [v.X, v.Y, v.Z];
 static float[] Q(Quaternion q) => [q.X, q.Y, q.Z, q.W];

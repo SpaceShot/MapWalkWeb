@@ -12,8 +12,8 @@ import { Wanderer } from "./Wanderer";
  */
 
 /**
- * The first character (the knight) stands in the first room, so there's someone to see at the start. The others (zombies)
- * start in other rooms. C#: `Crowd.Create`.
+ * The first character (the knight) stands in the first room, so there's someone to see at the start. The others (goblins and
+ * zombies) start in other rooms. C#: `Crowd.Create`.
  */
 export function createCrowd(grid: DungeonGrid, doors: DoorSet, player: Player, count: number): Wanderer[] {
   const random = new DotNetRandom(grid.seed);

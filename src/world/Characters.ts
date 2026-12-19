@@ -5,10 +5,18 @@ import type { BasicEffectUniforms } from "./BasicEffectMaterial";
 import { CharacterModel } from "./CharacterModel";
 import { createSkinnedEffectMaterial } from "./SkinnedEffectMaterial";
 
-/** The player's eye is at 0.55, so these come up to about chin height. C#: `Characters.HeightInCells`. */
-const HeightInCells = 0.5;
+/**
+ * The models and how tall each one is, in cells. The player's eye is at 0.55, so the knight and the zombies come up to about
+ * chin height. The goblin's walk clip is made for exactly this height and the wanderers' speed: change either and its feet
+ * slide. C#: `Characters.ModelFiles`.
+ */
+const modelFiles = {
+  knight: ["kenney-mini/character-knight.glb", 0.5],
+  zombie: ["kenney-mini/character-zombie.glb", 0.5],
+  goblin: ["goblin/character-goblin.glb", 0.42],
+} as const;
 
-interface Models { readonly knight: CharacterModel; readonly zombie: CharacterModel }
+type Models = Readonly<Record<keyof typeof modelFiles, CharacterModel>>;
 
 /** What you see of one character. `bones` goes to its materials: where each bone is now. */
 interface Picture {
@@ -19,7 +27,7 @@ interface Picture {
 }
 
 /**
- * Draws the dungeon's wandering characters: a knight and zombies. Pairs each wanderer with a model, and each frame plays
+ * Draws the dungeon's wandering characters: a knight, goblins and zombies. Pairs each wanderer with a model, and each frame plays
  * its animation (Animator) and moves its mesh. C#: `Characters.cs`. The wanderers belong to `GameWorld`, which moves them.
  *
  * Web difference: the models arrive over the network. The characters don't wait for them. They walk and open doors from
@@ -43,7 +51,7 @@ export class Characters {
     });
   }
 
-  /** Gives each wanderer of a new dungeon a body: the first is the knight, the rest are zombies. */
+  /** Gives each wanderer of a new dungeon a body: the first is the knight, then goblins and zombies in turn. */
   show(bodies: readonly Wanderer[]): void {
     this.bodies = bodies;
     this.arrange();
@@ -53,7 +61,7 @@ export class Characters {
   private arrange(): void {
     const { models, pictures, bodies } = this;
     if (!models) return;
-    while (pictures.length < bodies.length) pictures.push(this.draw(pictures.length === 0 ? models.knight : models.zombie));
+    while (pictures.length < bodies.length) pictures.push(this.draw(models[modelOf(pictures.length)]));
     pictures.forEach((picture, i) => {
       picture.mesh.visible = i < bodies.length;
       picture.animator = new Animator(picture.model.data.skeleton);
@@ -91,9 +99,14 @@ export class Characters {
   }
 }
 
+/** Which model character `i` gets: the knight, then a goblin, a zombie, a goblin... */
+function modelOf(i: number): keyof Models {
+  return i === 0 ? "knight" : i % 2 === 1 ? "goblin" : "zombie";
+}
+
 async function loadModels(): Promise<Models> {
-  const load = (name: string): Promise<CharacterModel> =>
-    CharacterModel.load(`${import.meta.env.BASE_URL}models/kenney-mini/character-${name}.glb`, HeightInCells);
-  const [knight, zombie] = await Promise.all([load("knight"), load("zombie")]);
-  return { knight, zombie };
+  const load = ([file, heightInCells]: readonly [string, number]): Promise<CharacterModel> =>
+    CharacterModel.load(`${import.meta.env.BASE_URL}models/${file}`, heightInCells);
+  const [knight, zombie, goblin] = await Promise.all([load(modelFiles.knight), load(modelFiles.zombie), load(modelFiles.goblin)]);
+  return { knight, zombie, goblin };
 }

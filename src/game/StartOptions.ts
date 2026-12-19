@@ -14,7 +14,7 @@ export interface SpawnPoint { readonly x: number; readonly z: number; readonly f
  *   --record walk.replay                     &record   (the pause screen then has "Save recording")
  *   --replay walk.replay                     ?replay=walk   (plays /replays/walk.replay from this site)
  *   --soak 60                                &soak=60
- *   --npcs 3                                 &npcs=3  (the knight, then zombies)
+ *   --npcs 3                                 &npcs=3  (the knight, then goblins and zombies)
  *   (settings screen only)                   &invert=0, &invert=1  (mouse Y for this visit)
  * ```
  * Pure: it takes the query string, so the tests can call it without a browser.
@@ -33,7 +33,7 @@ export interface StartOptions {
   /** Seconds a monkey plays flat out while every frame is timed; 0 = normal play. */
   readonly soakSeconds: number;
   readonly shot: boolean;
-  /** How many characters wander about: the knight, then zombies. */
+  /** How many characters wander about: the knight, then goblins and zombies. */
   readonly npcs: number;
   /**
    * Web only: mouse Y inverted (true) or not (false) for this visit, over the saved setting; undefined = not given.

@@ -14,7 +14,7 @@ import type { Wanderer } from "./Wanderer";
  * No drawing and no input devices: torch flicker, head bob and swinging doors are for the eye only and live elsewhere.
  */
 export class GameWorld {
-  /** The knight first (if there is anyone), then the zombies. */
+  /** The knight first (if there is anyone), then the goblins and zombies. */
   readonly wanderers: readonly Wanderer[];
 
   /** `npcs`: how many characters to place. The player must already stand at their start: the first appears in front of them. */

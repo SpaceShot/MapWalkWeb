@@ -58,7 +58,7 @@ export class DungeonGame implements Game {
   private readonly hudContext: CanvasRenderingContext2D;
   private readonly dungeonRenderer = new DungeonRenderer();
   private readonly props = new Props(this.dungeonRenderer.scene, this.dungeonRenderer.lighting);
-  private readonly characters = new Characters(this.dungeonRenderer.scene, this.dungeonRenderer.lighting); // the knight and the zombies
+  private readonly characters = new Characters(this.dungeonRenderer.scene, this.dungeonRenderer.lighting); // the knight, the goblins and the zombies
   private readonly person: KeyboardMouseInput;
   private readonly view = new FirstPersonCamera(); // C#: _camera (here "camera" is three's PerspectiveCamera)
   private readonly torch = new TorchLight();
