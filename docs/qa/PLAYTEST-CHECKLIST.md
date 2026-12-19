@@ -56,7 +56,7 @@ own way, so *feel* has to be checked again here. Fill in "Same as C#?" with the 
 | B12 | Switching tabs | Hold W, switch tab with Ctrl+Tab, come back | The game waited on the pause screen; you aren't still walking | | |
 | B13 | Settings | Change all three on the pause screen, reload the page | They work at once and are still set after the reload | | |
 | B14 | A slow connection | Dev tools (F12), Network, "Slow 4G", reload | You can play before the furniture and the characters appear; nothing jumps when they do | | |
-| B15 | Record and replay | `/?seed=42&record`, walk about, Esc, Save recording, Open a replay file | It does what you did, and says *Replay OK* | | |
+| B15 | Record and replay | `/?seed=42&record`, walk about, Esc, Save recording, Open a replay file | It does what you did, the characters take the same route, and it says *Replay OK* | | |
 | B16 | The characters | Open `/?seed=42`; follow the knight for a few minutes, through a door, and look at one close up | Feet don't slide; walk and idle melt into each other; they walk around furniture, open ordinary doors, never a secret one, and face the way they walk | | |
 
 ## C. A first-time player (no plan)

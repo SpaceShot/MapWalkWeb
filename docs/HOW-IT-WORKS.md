@@ -23,6 +23,7 @@ matrices, the depth buffer). This guide doesn't repeat them: it explains **what 
 12. Step W11: Furniture: storerooms, shrines and treasure
 13. Step W12: The map shows the furniture
 14. Step W13: Characters
+15. Step W14: Characters in replays
 
 ---
 
@@ -951,7 +952,7 @@ Until now `PlayerController` read the keys and moved the player. Now there's a s
 |---|---|---|
 | `record struct PlayerInput(...)` | `interface PlayerInput { readonly ... }` | no value equality in JavaScript: `sameInput(a, b)` compares the fields |
 | `interface IInputSource` | `interface InputSource` | a TypeScript interface is only a *shape*: any object with `nextFrame` and `isFinished` fits |
-| `_player.Apply(_input.NextFrame(), seconds)` | `player.apply(session.input.nextFrame(), seconds)` | `Session` (in `src/game`) says who is playing and on which clock |
+| `_player.Apply(_input.NextFrame(), seconds)` | `player.apply(session.input.nextFrame(), seconds)` (since step W14 `world.step(...)`, which moves the characters too) | `Session` (in `src/game`) says who is playing and on which clock |
 
 The frame records **intent, not keys**: forward = 1, not "W is down". So a replay still works after someone changes the
 mouse speed, and it doesn't matter that one game read the mouse with `Mouse.GetState` and the other with Pointer Lock.
@@ -1021,6 +1022,7 @@ end 30.600063 8.5 -1.5707965 0 36,8
   count, so a minute of standing still is one line, not 3,600.
 - `end` is where the player must finish, within 0.001. JavaScript doesn't promise that `Math.sin` gives the same last
   digit in every browser, just as .NET doesn't promise it on every CPU. A real drift is far bigger.
+- Since step W14 an `npcs 5` line says how many characters there are, and `end` lists where each one stands (15.1).
 
 ### 10.5 Recording and replaying in a page
 
@@ -1557,8 +1559,8 @@ or ten:
 If the characters waited, the same seed would have different doors open on a slow connection. So the rules start at once
 and the pictures join in. A test delivers the models fifteen seconds late and checks that everyone is in the same place.
 
-Two smaller choices. There are no characters while recording or replaying, as in C#: they open doors, and a replay file
-knows nothing about them. And they stand still behind the pause screen, which C# doesn't have.
+Two smaller choices. There were no characters while recording or replaying, as in C# at the time: they open doors, and a
+replay file knew nothing about them. Step W14 fixes that. And they stand still behind the pause screen, which C# doesn't have.
 
 ### 14.5 Checking it
 
@@ -1596,3 +1598,102 @@ knight snap between walking and standing.
 3. Keyframes and the blend between them; then without the fade.
 4. "Slow 4G" in the dev tools: doors open before anyone can be seen.
 5. `golden.html`, and the 200 dungeons that match the C# game.
+
+---
+
+## 15. Step W14: Characters in replays
+
+**Goal:** record a game with characters in it and play it back with everyone taking the same route. It mirrors the C# step
+C2 (`485d32a`).
+
+In step W13 a recording had no characters. A replay holds only *your* input, and theirs isn't in it. So how do you record
+a zombie?
+
+### 15.1 You don't. You make it happen again
+
+A wanderer has no keyboard. Everything it does follows from three things:
+
+```
+  the seed        which room next? how long to stand around?    same seed, same dice
+  the world       is this door open? where is the furniture?    same dungeon, same player input
+  the timestep    how far is one step?                          always 1/60 s in a recording
+```
+
+If all three are the same, the zombie walks the same route, frame for frame. So the file needs one new line, and its last
+line gets longer (shortened here):
+
+```
+mapwalk-replay 1
+seed 42
+npcs 5                              <- new: how many characters
+start 48.5 3.5 1.5707964 0
+frame ...
+end 48.5 3.5 1.5682963 -0.0025 49,5 41,8 npc:49.5,8.287488 npc:46.050034,8.5 ...
+```
+
+The `npc:` spots aren't instructions. They're the answer to check against, like the rest of that line. A file without an
+`npcs` line has no characters, so the older replays still work.
+
+### 15.2 One world, one `step` (`src/core/world/GameWorld.ts`)
+
+`GameWorld` holds everything that can change: the player, the doors, the chests and the characters. There is one way to
+move it forward:
+
+```
+  normal play     ─┐
+  &record          ├─►  world.step(input, seconds)  ─►  1. the player moves
+  ?replay=         │                                    2. each character in turn
+  npm test        ─┘
+```
+
+**Order is a rule.** Say a zombie opens a door on the very frame you walk into it. If it goes first, you walk through. If
+you go first, you bump into the door. Neither is wrong, but a replay has to do the same every time.
+
+Before this step the page moved the player in one place and the characters in another, and a test had a loop of its own.
+Copies of a rule drift apart. The page's copy had a trap waiting: it checked where the replay ended *before* the
+characters took their last step, so they would have been one frame behind.
+
+**What stays out:** swinging doors, torch flicker, head bob and walking legs. For the rules a door is open or closed; the
+swing is for the eye. `Characters.ts` shrank to that job: give each wanderer a body, and play its animation.
+
+### 15.3 A recording starts with a fresh world
+
+The file says how many characters there are, not where they have got to, so you can't start recording halfway through a
+game. That would need every character's place, route and dice: a **save game**, which is a different feature.
+
+On the page the pause screen now stops everyone together, the player and the characters, because they share one `step`.
+
+### 15.4 Checking it
+
+- `monkey-walks.txt`: a monkey plays 20 seconds among five characters in 200 dungeons, here and in C#. The replay files
+  are the same, byte for byte.
+- Stand still for two minutes in seed 42. With characters, doors are open at the end; without them, none of those are. That test
+  says *why* the `npcs` line has to be there.
+- The two older replays in `public/replays/` still end where they did.
+- A minute of real play, recorded in the C# game, played back here to the same end.
+
+### 15.5 Episode notes
+
+**Title idea:** "How do you record a zombie?"
+
+**Before:** an empty dungeon in every replay. **After:** the knight takes the same walk again.
+
+**The lessons:**
+1. *If it can be worked out again, don't store it.* Store the seed and the input.
+2. *Determinism is all or nothing.* One thing that acts on its own, and the replay is wrong.
+3. *One way to move the world.* Two copies of the order will disagree one day.
+
+**The MonoGame comparison:** `GameWorld.cs` and `GameWorld.ts` are nearly the same file. The rules don't know what draws
+them.
+
+**Industry parallel:** many strategy games send only the players' commands over the network, and every computer works out
+the same battle. It's called *lockstep*.
+
+**Try it:** `/?seed=42&record`, follow the knight, press Esc, save, then open the file from the pause screen. Then swap the
+two lines in `GameWorld.step` and run `npm test`: which tests notice?
+
+**Show running order (suggestion):**
+1. A replay from last time: the dungeon is empty.
+2. Guess how big the file gets with five characters. Then show it: one more line.
+3. The door that opens just as you walk into it: who goes first?
+4. Record, play back, and then play the same file in the C# game.
