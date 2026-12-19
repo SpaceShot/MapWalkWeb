@@ -1,6 +1,6 @@
 # MapWalkWeb plan
 
-**Current step: none. W0-W13 done: caught up with C# `631fea2` (C1).** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
+**Current step: W14, characters in replays (C# C2 `485d32a`): ported, waiting for Chris to look. W0-W13 done.** Kept short on purpose. History: `DECISIONS.md` (dated log, names the C# commit each step mirrors);
 teaching writeup: `HOW-IT-WORKS.md` (one section per step); why three.js: `PORT-OPTIONS.md`.
 
 ## The series
@@ -12,7 +12,7 @@ W10 Props: the chest and the crate (C# P1, P1b, P2) · W11 Furniture: storerooms
 2026-12-18) · W12 The map shows the furniture (C# R1-R2b, the map part; 2026-12-18) ·
 W13 Characters (C# C1; 2026-12-18).
 
-Next: whatever the C# game gets next.
+Next: the write-up of W14 (its section in `HOW-IT-WORKS.md`, the line in `DECISIONS.md`).
 
 **Every step ends with:** `npm run check` clean → Chris looks in the browser → `HOW-IT-WORKS.md` section with
 **Episode notes** → this file's marker moved → a line in `DECISIONS.md` with the C# commit mirrored → commit.

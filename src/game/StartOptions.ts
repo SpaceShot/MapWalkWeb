@@ -55,7 +55,7 @@ export function parseStartOptions(query: string): StartOptions {
     spawnAt = { x: spawn[0] ?? 0, z: spawn[1] ?? 0, facingDegrees: facing !== undefined && Number.isFinite(facing) ? facing : 0 };
   }
 
-  const record = params.has("record"), replay = replayName(params.get("replay")), shot = params.has("shot");
+  const shot = params.has("shot");
   return {
     seed: seed !== undefined && Number.isSafeInteger(seed) && Math.abs(seed) <= 2147483647 ? seed : undefined,
     spawnAt,
@@ -63,13 +63,13 @@ export function parseStartOptions(query: string): StartOptions {
     showMap: params.has("map"),
     openDoors: params.has("opendoors"),
     openChests: params.has("openchests"),
-    record,
-    replay,
+    record: params.has("record"),
+    replay: replayName(params.get("replay")),
     soakSeconds: /^\d{1,5}$/.test(params.get("soak") ?? "") ? Number(params.get("soak")) : 0,
     shot,
-    // They open doors, and a replay file knows nothing about them, so a recording or replay has none. A still picture
-    // has them only when asked, so the golden images show just the dungeon.
-    npcs: record || replay !== undefined ? 0 : npcCount(params.get("npcs")) ?? (shot ? 0 : 5),
+    // A replay file says how many there were, so playing one back ignores this. A still picture has them only when asked,
+    // so the golden images show just the dungeon.
+    npcs: npcCount(params.get("npcs")) ?? (shot ? 0 : 5),
     invertMouseY: onOff(params.get("invert")),
   };
 }

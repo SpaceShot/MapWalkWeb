@@ -1,7 +1,8 @@
 import { RecordingInput, ReplayInput, type InputSource } from "../core/replays/InputSource";
 import { RandomInput } from "../core/replays/RandomInput";
-import { Replay, type ReplayWorld } from "../core/replays/Replay";
+import { Replay } from "../core/replays/Replay";
 import { describeState, findDifference, replayStateOf, type ReplayState } from "../core/replays/ReplayState";
+import type { GameWorld } from "../core/world/GameWorld";
 
 /**
  * Who is playing the current dungeon, and on which clock. In C# these are a few fields of `Game1` (`_input`,
@@ -21,7 +22,7 @@ export class Session {
     return new Session("play", person);
   }
 
-  static record(person: InputSource, world: ReplayWorld): Session {
+  static record(person: InputSource, world: GameWorld): Session {
     const recording = Replay.startRecording(world);
     return new Session("record", new RecordingInput(person, recording), recording);
   }
@@ -40,8 +41,8 @@ export class Session {
 /** How a replay went: did it end where it was recorded? C#: `Game1.CheckReplayEnd`. */
 export interface ReplayVerdict { readonly ok: boolean; readonly text: string }
 
-export function checkReplayEnd(replay: Replay, { player, doors, chests }: ReplayWorld): ReplayVerdict {
-  const actual: ReplayState = replayStateOf(player, doors, chests);
+export function checkReplayEnd(replay: Replay, world: GameWorld): ReplayVerdict {
+  const actual: ReplayState = replayStateOf(world);
   if (!replay.end) return { ok: true, text: `Replay finished ${describeState(actual)} (no end was recorded to compare with).` };
   const difference = findDifference(replay.end, actual);
   return difference === undefined

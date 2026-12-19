@@ -1,10 +1,10 @@
 # The test map: what MapWalkWeb's tests protect
 
-`npm test` reports **198 tests** in about 20 seconds. This page groups them by the promise they keep, so you can review
+`npm test` reports **202 tests** in about 20 seconds. This page groups them by the promise they keep, so you can review
 the suite without opening the code. Section 3 records what happened when the game was **broken on purpose**, one way at
 a time: the fastest way to understand a test is to watch it catch something.
 
-Counts are from 2026-12-18, after step W13; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
+Counts are from 2026-12-19, after step W14; the breaks in section 3 from 2026-12-15, after W10. The C# game has the same page (`MapWalk/docs/TESTS.md`) with
 about 2,400 cases for the same rules. Its tests count every seed as a case; here one test loops over all the seeds and
 lists the ones that failed.
 
@@ -75,10 +75,11 @@ npx vitest run -t "secret door"   # only the tests with that in their title
 
 | Test | Kind | Keeps |
 |---|---|---|
-| A monkey walks the same 20 seconds in 200 dungeons, to the last bit | Conformance | The player's maths is the C# maths. The strictest test here |
+| A monkey and five characters walk the same 20 seconds in 200 dungeons, to the last bit | Conformance | The maths is the C# maths, and everyone moves in the same order. The strictest test here |
 | The replay file is the same text, byte for byte; a C# file plays back here | Conformance | Files cross between the games |
 | Floats written the way .NET writes them | Conformance | The same, for awkward numbers |
 | Every file in `public/replays/` ends where it was recorded | Replay | `?replay=` links keep working |
+| Characters change how a replay ends | Example | *Why* a replay file says how many there are |
 | The smoke replay gets through the secret door; the chest replay ends with it open | Replay | The *rule* behind the numbers, so it survives a change of walking speed |
 | One second covers the walk speed; diagonal isn't faster | Example | Movement goes by time, not by frame |
 | Uneven frame times end somewhere else | Example | *Why* there's a fixed timestep: a lesson written as a test |
@@ -128,6 +129,7 @@ page visible: the browser gives a hidden page no frames, and the replay never fi
 | Test | Kind | Keeps |
 |---|---|---|
 | The knight and four zombies walk for two minutes in 200 dungeons: same starts, same places to the last bit, same doors opened | Conformance | The same crowd in both games |
+| The first starts in your room, the rest elsewhere, nobody inside furniture (200 dungeons) | Rule × seeds | There's someone to see at the start |
 | A path is a chain of neighbouring open cells; walled off is -1, already there is 0 | Rule × seeds, Example | Nobody walks through a wall |
 | Only stands where it may, never in a closed door, never opens a secret one (200 dungeons) | Rule × seeds | A character can't give a secret door away |
 | Ten minutes in seed 42 does open doors | Example | The rule above would also hold for someone who never moves |

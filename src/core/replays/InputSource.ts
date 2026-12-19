@@ -3,7 +3,7 @@ import type { Replay } from "./Replay";
 
 /**
  * Anything that can say what the player does next frame. C#: `IInputSource`. The game asks its source once per frame
- * and hands the answer to `player.apply`; it doesn't care who's playing:
+ * and hands the answer to `world.step`; it doesn't care who's playing:
  * ```
  *   KeyboardMouseInput   a person at the keyboard (in src/game: it reads devices)
  *   ReplayInput          frames read back from a replay file

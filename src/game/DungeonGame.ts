@@ -2,12 +2,12 @@ import { ColorManagement, LinearSRGBColorSpace, PerspectiveCamera, WebGLRenderer
 import { ChestSet } from "../core/dungeon/ChestSet";
 import { DoorSet } from "../core/dungeon/DoorSet";
 import { DungeonGenerator } from "../core/dungeon/DungeonGenerator";
-import type { Replay, ReplayWorld } from "../core/replays/Replay";
+import type { Replay } from "../core/replays/Replay";
 import { writeReplay } from "../core/replays/ReplayFile";
 import { describeState, replayStateOf } from "../core/replays/ReplayState";
-import { inFrontOf, populate } from "../core/world/Crowd";
 import { DoorAnimator } from "../core/world/DoorAnimator";
 import { FirstPersonCamera } from "../core/world/FirstPersonCamera";
+import { GameWorld } from "../core/world/GameWorld";
 import { Player } from "../core/world/Player";
 import { TorchLight } from "../core/world/TorchLight";
 import { Tuning } from "../core/world/Tuning";
@@ -65,7 +65,7 @@ export class DungeonGame implements Game {
   private readonly minimap = new Minimap();
 
   // Game state.
-  private world!: ReplayWorld; // the dungeon, its doors and chests, and the player (C#: four fields)
+  private world!: GameWorld; // the dungeon, its doors and chests, and the player (C#: four fields)
   private session: Session;
 
   // Drawing and view state.
@@ -116,17 +116,17 @@ export class DungeonGame implements Game {
       if (typeof placed === "string") message += ` - spawn ignored: ${placed}`;
       else player = placed;
     }
-    this.enter({ grid, doors, chests, player }, message, this.options.npcs);
+    this.enter(new GameWorld(grid, doors, chests, player, this.options.npcs), message);
   }
 
-  /** Makes `world` the one being played, with `npcs` characters: draws its pencil map (once) and builds the 3D scene. */
-  private enter(world: ReplayWorld, message: string, npcs: number): void {
-    const { grid, doors, chests, player } = this.world = world;
+  /** Makes `world` the one being played: draws its pencil map (once) and builds the 3D scene. */
+  private enter(world: GameWorld, message: string): void {
+    const { grid, doors, chests } = this.world = world;
     this.doorAnimator = new DoorAnimator(grid, doors);
     this.map = renderMapCanvas(grid);
     this.dungeonRenderer.load(grid, doors.doors);
     this.props.place(grid.props, chests);
-    this.characters.populate(populate(grid, doors, npcs, inFrontOf(player, grid)));
+    this.characters.show(world.wanderers);
     this.say(message);
     document.title = `MapWalk - seed ${grid.seed}`;
   }
@@ -143,9 +143,9 @@ export class DungeonGame implements Game {
     return this.session.fixedTimestep;
   }
 
-  /** Watch a replay: it brings its own dungeon, start position, open doors and open chests. C#: `--replay`. */
+  /** Watch a replay: it brings its own dungeon, start position, open doors, open chests and characters. C#: `--replay`. */
   playReplay(replay: Replay): void {
-    this.enter(replay.createWorld(), `replay of seed ${replay.seed} (${replay.lengthSeconds.toFixed(1)} s)`, 0); // no characters: the file doesn't know about them
+    this.enter(replay.createWorld(), `replay of seed ${replay.seed} (${replay.lengthSeconds.toFixed(1)} s)`);
     this.showMap = false; // the map would pause it
     this.session = Session.playBack(replay);
   }
@@ -159,8 +159,7 @@ export class DungeonGame implements Game {
   saveRecording(): void {
     const recording = this.session.kind === "record" ? this.session.replay : undefined;
     if (!recording) return;
-    const { player, doors, chests } = this.world;
-    recording.end = replayStateOf(player, doors, chests);
+    recording.end = replayStateOf(this.world);
     saveFile(`seed${this.seed}.replay`, writeReplay(recording));
     this.say(`Recorded ${recording.frames.length} frames (${recording.lengthSeconds.toFixed(1)} s), ending ${describeState(recording.end)}.`);
   }
@@ -170,9 +169,10 @@ export class DungeonGame implements Game {
     this.map.toBlob((blob) => { if (blob) saveFile(`map-${this.seed}.png`, blob); }, "image/png");
   }
 
-  /** True while the player must stand still: the full map is up, or a recording waits on the pause screen. */
+  /** True while everyone must stand still: the full map is up, or (web only) whoever plays is on the pause screen. */
   private get paused(): boolean {
-    return this.showMap || (this.session.kind === "record" && !this.services.mouse.locked);
+    const { kind } = this.session;
+    return this.showMap || ((kind === "play" || kind === "record") && !this.services.mouse.locked);
   }
 
   update(seconds: number): void {
@@ -200,19 +200,17 @@ export class DungeonGame implements Game {
     }
     if (keys.pressed("F2")) this.view.overhead = !this.view.overhead; // debug aid: look down on the player
 
-    // While the full map is up, the player stands still. (C# also frees the mouse; here Esc does that.) A replay
+    // While the full map is up, everyone stands still. (C# also frees the mouse; here Esc does that.) A replay
     // pauses too: no frame is played, so none is skipped.
     if (this.paused) this.services.mouse.takeMovement();
     else {
-      const result = player.apply(session.input.nextFrame(), seconds);
+      const result = this.world.step(session.input.nextFrame(), seconds); // the player and the characters: together, or not at all
+      this.characters.animate(seconds);
       if (result === "FoundSecretDoor") this.say("A secret door!");
       if (session.kind === "replay" && session.input.isFinished) this.endReplay();
     }
     keys.endFrame();
 
-    // Like the player, the characters stand still while you read the map. Web only: and behind the pause screen.
-    if (!this.showMap && (this.services.mouse.locked || session.kind !== "play"))
-      this.characters.update(seconds); // before the door animator: one may have just opened a door
     this.doorAnimator.update(seconds);
     this.torch.update(seconds);
     this.view.update(player, seconds, this.services.settings.headBob);

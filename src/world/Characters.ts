@@ -19,8 +19,8 @@ interface Picture {
 }
 
 /**
- * The dungeon's wandering characters: a knight, and zombies. Each frame steps their game state (Wanderer), then their
- * animation (Animator), and moves their meshes. C#: `Characters.cs`; who starts where is in `core/world/Crowd.ts`.
+ * Draws the dungeon's wandering characters: a knight and zombies. Pairs each wanderer with a model, and each frame plays
+ * its animation (Animator) and moves its mesh. C#: `Characters.cs`. The wanderers belong to `GameWorld`, which moves them.
  *
  * Web difference: the models arrive over the network. The characters don't wait for them. They walk and open doors from
  * the first frame, seen or not, so a slow connection can't change where anyone goes.
@@ -43,15 +43,10 @@ export class Characters {
     });
   }
 
-  /** A new dungeon's crowd: the knight first, then zombies. */
-  populate(bodies: readonly Wanderer[]): void {
+  /** Gives each wanderer of a new dungeon a body: the first is the knight, the rest are zombies. */
+  show(bodies: readonly Wanderer[]): void {
     this.bodies = bodies;
     this.arrange();
-  }
-
-  update(seconds: number): void {
-    for (const body of this.bodies) body.update(seconds);
-    this.pose(seconds);
   }
 
   /** One picture for every body, each starting its animation afresh. */
@@ -63,7 +58,7 @@ export class Characters {
       picture.mesh.visible = i < bodies.length;
       picture.animator = new Animator(picture.model.data.skeleton);
     });
-    this.pose(0); // the first frame of "idle", not the T-pose the models are stored in
+    this.animate(0); // the first frame of "idle", not the T-pose the models are stored in
   }
 
   private draw(model: CharacterModel): Picture {
@@ -77,8 +72,8 @@ export class Characters {
     return { model, mesh, bones, animator: new Animator(skeleton) };
   }
 
-  /** Steps the animations and puts each mesh where its body is. C#: the rest of `Update`, and `CharacterRenderer.Draw`. */
-  private pose(seconds: number): void {
+  /** Moves the animations on (walking legs for whoever walks, "idle" for whoever stands) and puts each mesh where its body is. C#: `Animate`, and `CharacterRenderer.Draw`. */
+  animate(seconds: number): void {
     this.pictures.forEach(({ model, mesh, bones, animator }, i) => {
       const body = this.bodies[i];
       if (!body) return;

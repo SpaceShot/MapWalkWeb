@@ -97,19 +97,16 @@ var edges = new List<float[]>();
 for (int i = 0; i < 4; i++) edges.Add((float[])tornEdge.Invoke(null, [scrapRandom, 200])!);
 Write("torn-edges-200.json", JsonSerializer.Serialize(edges.Select(e => e.Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture))), json));
 
-// ---- W9: replays (T4). A seeded "monkey" plays 1,200 frames in 200 dungeons ----------------------
+// ---- W9: replays (T4). A seeded "monkey" plays 1,200 frames in 200 dungeons, among five characters --
 // The port must press the same random keys, walk the same path (to the last bit) and write the same file.
 var walks = new StringBuilder();
 for (int seed = 1; seed <= 200; seed++)
 {
-    var grid = new DungeonGenerator(seed).Generate();
-    var doors = new DoorSet(grid);
-    var chests = new ChestSet(grid);
-    var player = Player.StartInFirstRoom(grid, doors, chests);
-    var recording = Replay.StartRecording(grid, player, doors, chests);
+    var world = NewWorld(seed);
+    var recording = Replay.StartRecording(world);
     var input = new RecordingInput(new RandomInput(seed, 1200), recording);
-    while (!input.IsFinished) player.Apply(input.NextFrame(), Replay.StepSeconds);
-    recording.End = ReplayState.Of(player, doors, chests);
+    while (!input.IsFinished) world.Step(input.NextFrame(), Replay.StepSeconds);
+    recording.End = ReplayState.Of(world);
     using var text = new StringWriter { NewLine = "\n" };
     ReplayFile.Write(recording, text);
     string file = text.ToString();
@@ -156,45 +153,33 @@ foreach (var kind in Enum.GetValues<PropKind>())
 Write("prop-layout.txt", layout.ToString());
 
 // ---- W13: the knight and four zombies ------------------------------------------------------------
-// Two minutes in 200 dungeons, all five sharing the doors. "start" is the cell in front of the player and everyone's
-// model, place and facing; then, every ten seconds, everyone's place, facing and whether they walk; then the open doors.
-var crowdField = typeof(Characters).GetField("_crowd", BindingFlags.NonPublic | BindingFlags.Instance)!;
+// Two minutes in 200 dungeons, all five sharing the doors, while the player stands still. Everyone's place, facing and
+// whether they walk: at the start, then every ten seconds. Then the open doors.
 var crowds = new StringBuilder();
-using (var characters = new Characters(null!))
-    for (int seed = 1; seed <= 200; seed++)
+for (int seed = 1; seed <= 200; seed++)
+{
+    var world = NewWorld(seed);
+    string Everyone() => string.Join(" ", world.Wanderers.Select(w => $"{F(w.Position.X)},{F(w.Position.Y)},{F(w.Yaw)},{(w.Walking ? 1 : 0)}"));
+    crowds.Append(CultureInfo.InvariantCulture, $"seed {seed}\n{Everyone()}\n");
+    for (int frame = 1; frame <= 120 * 60; frame++)
     {
-        var grid = new DungeonGenerator(seed).Generate();
-        var doors = new DoorSet(grid);
-        var near = InFrontOfPlayer(grid, Player.StartInFirstRoom(grid, doors, new ChestSet(grid)));
-        characters.Populate(grid, doors, 5, near);
-        var crowd = (List<(Wanderer Body, MapWalk.Models.Animator Animator, CharacterModel Model)>)crowdField.GetValue(characters)!;
-        string Everyone() => string.Join(" ", crowd.Select(c => $"{F(c.Body.Position.X)},{F(c.Body.Position.Y)},{F(c.Body.Yaw)},{(c.Body.Walking ? 1 : 0)}"));
-        crowds.Append(CultureInfo.InvariantCulture, $"seed {seed} near {near.X},{near.Y} models {string.Join(",", crowd.Select(c => c.Model.ToString()!.Split(' ')[0]))}\n{Everyone()}\n");
-        for (int frame = 1; frame <= 120 * 60; frame++)
-        {
-            characters.Update(1f / 60);
-            if (frame % 600 == 0) crowds.Append(Everyone()).Append('\n');
-        }
-        crowds.Append(CultureInfo.InvariantCulture, $"open {string.Join(" ", doors.Doors.Where(doors.IsOpen).Select(d => $"{d.X},{d.Y}"))}\n");
+        world.Step(PlayerInput.None, Replay.StepSeconds);
+        if (frame % 600 == 0) crowds.Append(Everyone()).Append('\n');
     }
+    crowds.Append(CultureInfo.InvariantCulture, $"open {string.Join(" ", world.Doors.Doors.Where(world.Doors.IsOpen).Select(d => $"{d.X},{d.Y}"))}\n");
+}
 Write("crowds.txt", crowds.ToString());
 
 Console.WriteLine($"Fixtures written to {Path.GetFullPath(outDir)}");
 return 0;
 
-// A copy of Game1.InFrontOfPlayer: the only rule here that isn't compiled from the C# game, because Game1 needs a window.
-static GridPoint InFrontOfPlayer(DungeonGrid grid, Player player)
+// A new dungeon with the player at the start and five characters, as the game makes it.
+static GameWorld NewWorld(int seed)
 {
-    var room = grid.Rooms[0];
-    (float Ahead, float Side)[] tries = [(4f, 0f), (2.5f, 0f), (2f, 0f), (1.5f, 0.5f), (1.5f, -0.5f)];
-    foreach (var (ahead, side) in tries)
-    {
-        var spot = player.Position + player.Forward * ahead + player.Right * side;
-        var cell = new GridPoint((int)MathF.Floor(spot.X), (int)MathF.Floor(spot.Y));
-        if (room.Contains(cell.X, cell.Y) && grid[cell] == CellType.Floor && !grid.HasProp(cell.X, cell.Y))
-            return cell;
-    }
-    return room.Center;
+    var grid = new DungeonGenerator(seed).Generate();
+    var doors = new DoorSet(grid);
+    var chests = new ChestSet(grid);
+    return new GameWorld(grid, doors, chests, Player.StartInFirstRoom(grid, doors, chests), npcs: 5);
 }
 
 static string F(float value) => ((double)value).ToString("R", CultureInfo.InvariantCulture);

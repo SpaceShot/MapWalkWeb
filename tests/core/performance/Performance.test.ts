@@ -10,9 +10,9 @@ import { RandomInput } from "../../../src/core/replays/RandomInput";
 import { StepSeconds } from "../../../src/core/replays/Replay";
 import { DoorAnimator } from "../../../src/core/world/DoorAnimator";
 import { FirstPersonCamera } from "../../../src/core/world/FirstPersonCamera";
+import { GameWorld } from "../../../src/core/world/GameWorld";
 import { Player } from "../../../src/core/world/Player";
 import { TorchLight } from "../../../src/core/world/TorchLight";
-import { Wanderer } from "../../../src/core/world/Wanderer";
 
 /**
  * Bytes allocated per frame by the game logic while a monkey plays, once warmed up. C#: `AllocationChecks`. No browser
@@ -21,17 +21,16 @@ import { Wanderer } from "../../../src/core/world/Wanderer";
 function gameLogicBytesPerFrame(seed: number, frames = 6000, warmupFrames = 20_000): number | undefined {
   const allocated = (): number | undefined => getHeapStatistics().total_allocated_bytes;
   const grid = new DungeonGenerator(seed).generate();
-  const doors = new DoorSet(grid);
-  const player = Player.startInFirstRoom(grid, doors, new ChestSet(grid));
-  const wanderers = grid.rooms.slice(0, 5).map((room, i) => new Wanderer(grid, doors, room.center, seed + i));
+  const doors = new DoorSet(grid), chests = new ChestSet(grid);
+  const player = Player.startInFirstRoom(grid, doors, chests);
+  const world = new GameWorld(grid, doors, chests, player, 5);
   const animator = new DoorAnimator(grid, doors), torch = new TorchLight(), camera = new FirstPersonCamera();
   const monkey = new RandomInput(seed, warmupFrames + frames);
 
   let start: number | undefined;
   for (let frame = 0; frame < warmupFrames + frames; frame++) {
     if (frame === warmupFrames) start = allocated();
-    player.apply(monkey.nextFrame(), StepSeconds);
-    for (const wanderer of wanderers) wanderer.update(StepSeconds);
+    world.step(monkey.nextFrame(), StepSeconds);
     animator.update(StepSeconds);
     torch.update(StepSeconds);
     camera.update(player, StepSeconds, true);

@@ -5,7 +5,7 @@ import { DoorSet } from "../../src/core/dungeon/DoorSet";
 import { DungeonGenerator } from "../../src/core/dungeon/DungeonGenerator";
 import { loadGlb } from "../../src/core/models/GltfLoader";
 import { StepSeconds } from "../../src/core/replays/Replay";
-import { inFrontOf, populate } from "../../src/core/world/Crowd";
+import { createCrowd } from "../../src/core/world/Crowd";
 import { Player } from "../../src/core/world/Player";
 import type { Wanderer } from "../../src/core/world/Wanderer";
 import { createBasicEffectUniforms } from "../../src/world/BasicEffectMaterial";
@@ -15,7 +15,7 @@ import { Characters } from "../../src/world/Characters";
 /* The characters in the scene. Web only: in C# the models are there before the first frame. */
 function crowd(seed: number, count: number): Wanderer[] {
   const grid = new DungeonGenerator(seed).generate(), doors = new DoorSet(grid);
-  return populate(grid, doors, count, inFrontOf(Player.startInFirstRoom(grid, doors), grid));
+  return createCrowd(grid, doors, Player.startInFirstRoom(grid, doors), count);
 }
 const model = async (): Promise<CharacterModel> => {
   const data = loadGlb("knight", await (await fetch(knightFile)).arrayBuffer());
@@ -29,14 +29,15 @@ describe("characters", () => {
     const late = crowd(42, 5), expected = crowd(42, 5), scene = new Scene();
     let arrive: (models: { knight: CharacterModel; zombie: CharacterModel }) => void = () => undefined;
     const characters = new Characters(scene, createBasicEffectUniforms(), new Promise((resolve) => { arrive = resolve; }));
-    characters.populate(late);
+    characters.show(late);
     for (let frame = 0; frame < 1800; frame++) {
       if (frame === 900) {
         expect(meshes(scene)).toEqual([]); // fifteen seconds in: walking, and nothing to see yet
         arrive({ knight: await model(), zombie: await model() });
         await characters.ready;
       }
-      characters.update(StepSeconds);
+      for (const body of late) body.update(StepSeconds);
+      characters.animate(StepSeconds);
       for (const body of expected) body.update(StepSeconds);
     }
     expect(places(late)).toEqual(places(expected));
@@ -47,11 +48,11 @@ describe("characters", () => {
     const scene = new Scene(), knight = await model();
     const characters = new Characters(scene, createBasicEffectUniforms(), Promise.resolve({ knight, zombie: knight }));
     await characters.ready;
-    characters.populate(crowd(1, 5));
+    characters.show(crowd(1, 5));
     const first = meshes(scene);
-    characters.populate(crowd(2, 5));
+    characters.show(crowd(2, 5));
     expect(meshes(scene)).toEqual(first);
-    characters.populate([]);
+    characters.show([]);
     expect([first.length, meshes(scene).length, scene.children.length]).toEqual([5, 0, 5]);
   });
 });

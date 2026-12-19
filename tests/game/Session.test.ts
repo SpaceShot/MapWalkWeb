@@ -6,14 +6,15 @@ import { Player } from "../../src/core/world/Player";
 import { DungeonGenerator } from "../../src/core/dungeon/DungeonGenerator";
 import { DoorSet } from "../../src/core/dungeon/DoorSet";
 import { ChestSet } from "../../src/core/dungeon/ChestSet";
-import { StepSeconds, type ReplayWorld } from "../../src/core/replays/Replay";
+import { StepSeconds } from "../../src/core/replays/Replay";
+import { GameWorld } from "../../src/core/world/GameWorld";
 import { FixedTimestep } from "../../src/game/FixedTimestep";
 import { checkReplayEnd, Session } from "../../src/game/Session";
 
-function newWorld(seed: number): ReplayWorld {
+function newWorld(seed: number): GameWorld {
   const grid = new DungeonGenerator(seed).generate();
   const doors = new DoorSet(grid), chests = new ChestSet(grid);
-  return { grid, doors, chests, player: Player.startInFirstRoom(grid, doors, chests) };
+  return new GameWorld(grid, doors, chests, Player.startInFirstRoom(grid, doors, chests), 5);
 }
 
 describe("FixedTimestep", () => {
@@ -33,7 +34,7 @@ describe("Session", () => {
   it("a recorded session plays back to the same end; a changed one is reported", () => {
     const world = newWorld(42);
     const recording = Session.record(new RandomInput(7, 1200), world);
-    while (!recording.input.isFinished) world.player.apply(recording.input.nextFrame(), StepSeconds);
+    while (!recording.input.isFinished) world.step(recording.input.nextFrame(), StepSeconds);
     const replay = recording.replay;
     if (!replay) throw new Error("a recording keeps its replay");
     expect(replay.frames.length).toBe(1200);
@@ -43,7 +44,7 @@ describe("Session", () => {
 
     replay.frames.splice(0, 300, ...Array.from({ length: 300 }, () => NoInput)); // someone stood still for 5 s
     const other = replay.createWorld();
-    for (const input of replay.frames) other.player.apply(input, StepSeconds);
+    for (const input of replay.frames) other.step(input, StepSeconds);
     expect(checkReplayEnd(replay, other).ok).toBe(false);
   });
 

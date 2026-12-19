@@ -1,7 +1,6 @@
-import type { ChestSet } from "../dungeon/ChestSet";
-import type { DoorSet } from "../dungeon/DoorSet";
 import { pointKey, type GridPoint } from "../dungeon/GridPoint";
-import type { Player } from "../world/Player";
+import type { FloorVector } from "../Facing";
+import type { GameWorld } from "../world/GameWorld";
 
 /** A snapshot of everything a replay can change. C#: `ReplayState.cs`. Cells are sorted top to bottom, then left to right. */
 export interface ReplayState {
@@ -11,6 +10,8 @@ export interface ReplayState {
   readonly pitch: number; // radians, looking up is positive
   readonly openDoors: readonly GridPoint[];
   readonly openChests: readonly GridPoint[]; // empty in replays recorded before chests existed
+  /** Where each character stands, the knight first. Empty when there are none, and in a replay's start: where they begin follows from the seed. */
+  readonly characters: readonly FloorVector[];
 }
 
 /**
@@ -20,12 +21,13 @@ export interface ReplayState {
  */
 export const Tolerance = 0.001;
 
-export function replayStateOf(player: Player, doors: DoorSet, chests: ChestSet): ReplayState {
+export function replayStateOf({ player, doors, chests, wanderers }: GameWorld): ReplayState {
   const { position, yaw, pitch } = player;
   return {
     x: position.x, z: position.z, yaw, pitch,
     openDoors: sorted(doors.doors.filter((d) => doors.isOpen(d))),
     openChests: sorted(chests.chests.map((c) => c.cell).filter((c) => chests.isOpen(c))),
+    characters: wanderers.map((w) => w.position),
   };
 }
 
@@ -48,12 +50,23 @@ export function findDifference(expected: ReplayState, actual: ReplayState): stri
     problems.push(`open doors should be [${cells(expected.openDoors)}] but are [${cells(actual.openDoors)}]`);
   if (cells(expected.openChests) !== cells(actual.openChests))
     problems.push(`open chests should be [${cells(expected.openChests)}] but are [${cells(actual.openChests)}]`);
+  if (expected.characters.length !== actual.characters.length)
+    problems.push(`there should be ${expected.characters.length} characters but there are ${actual.characters.length}`);
+  else expected.characters.forEach((want, i) => {
+    const got = actual.characters[i] ?? want;
+    if (!(Math.hypot(want.x - got.x, want.z - got.z) <= Tolerance)) problems.push(`character ${i + 1} should be at ${spot(want)} but is at ${spot(got)}`);
+  });
   return problems.length === 0 ? undefined : problems.join("; ");
 }
 
 export function describeState(s: ReplayState): string {
   return `at X ${short(s.x)} Z ${short(s.z)}, yaw ${short(s.yaw)}, pitch ${short(s.pitch)}, ` +
-    `open doors [${cells(s.openDoors)}], open chests [${cells(s.openChests)}]`;
+    `open doors [${cells(s.openDoors)}], open chests [${cells(s.openChests)}]` +
+    (s.characters.length === 0 ? "" : `, characters at [${s.characters.map(spot).join(" ")}]`);
+}
+
+function spot({ x, z }: FloorVector): string {
+  return `${short(x)},${short(z)}`;
 }
 
 /** At most four decimals (C#'s "0.####"). */

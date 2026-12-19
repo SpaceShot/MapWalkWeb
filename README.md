@@ -59,7 +59,7 @@ or any static server such as `npx serve dist`. Any web host works the same way.
 | `&map` | `--map` | Start on the full map |
 | `&opendoors` | `--opendoors` | Every door starts open |
 | `&openchests` | `--openchests` | Every chest starts open |
-| `&npcs=3` | `--npcs 3` | How many wandering characters: a knight, then zombies (default 5, at most 50, 0 for none). Always none with `&record` and `?replay=`, and none with `&shot` unless you ask |
+| `&npcs=3` | `--npcs 3` | How many wandering characters: a knight, then zombies (default 5, at most 50, 0 for none). None with `&shot` unless you ask. A recording remembers how many there were, so `?replay=` ignores this |
 | `&record` | `--record walk.replay` | Keep every frame you play; the pause screen then has "Save recording" |
 | `/?replay=seed42-chest` | `--replay walk.replay` | Watch a replay from `public/replays/` (also there: `seed42-secret-door`) and check where it ends |
 | `&soak=60` | `--soak 60` | A monkey plays for 60 seconds as fast as the PC can, then a report on the frame times |

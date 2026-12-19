@@ -6,7 +6,7 @@ import type { DungeonGrid } from "../../../src/core/dungeon/DungeonGrid";
 import type { GridPoint } from "../../../src/core/dungeon/GridPoint";
 import { wrapAngle } from "../../../src/core/Facing";
 import { StepSeconds } from "../../../src/core/replays/Replay";
-import { inFrontOf, populate } from "../../../src/core/world/Crowd";
+import { createCrowd } from "../../../src/core/world/Crowd";
 import { GridPath } from "../../../src/core/world/GridPath";
 import { Player } from "../../../src/core/world/Player";
 import { Wanderer } from "../../../src/core/world/Wanderer";
@@ -76,8 +76,19 @@ describe("a wanderer (C#: Wanderer)", () => {
   });
 });
 
+describe("the crowd (C#: Crowd)", () => {
+  it("starts where it may stand: the first in the first room, the rest elsewhere (200 dungeons)", () => {
+    for (const seed of seeds) {
+      const grid = new DungeonGenerator(seed).generate(), doors = new DoorSet(grid);
+      const crowd = createCrowd(grid, doors, Player.startInFirstRoom(grid, doors), 5);
+      expect(crowd.filter((c) => !c.canEnter(c.cell.x, c.cell.y)), `seed ${seed}`).toEqual([]);
+      expect(crowd.map((c) => grid.rooms[0]?.contains(c.cell.x, c.cell.y)), `seed ${seed}`).toEqual([true, false, false, false, false]);
+    }
+  });
+});
+
 describe("the knight and four zombies match the C# game (200 dungeons, two minutes)", () => {
-  const LinesPerSeed = 15; // names, the start, 12 samples, open doors
+  const LinesPerSeed = 15; // the seed, the start, 12 samples, open doors
   const lines = crowdsText.trimEnd().split("\n");
   const numbers = (line = ""): number[][] => line.split(" ").map((one) => one.split(",").map(Number));
 
@@ -86,9 +97,8 @@ describe("the knight and four zombies match the C# game (200 dungeons, two minut
     for (const seed of seeds) {
       const block = lines.slice((seed - 1) * LinesPerSeed, seed * LinesPerSeed);
       const grid = new DungeonGenerator(seed).generate(), doors = new DoorSet(grid);
-      const near = inFrontOf(Player.startInFirstRoom(grid, doors), grid);
-      const crowd = populate(grid, doors, 5, near);
-      expect(`seed ${seed} near ${near.x},${near.y} models character-knight${",character-zombie".repeat(4)}`).toBe(block[0]);
+      const crowd = createCrowd(grid, doors, Player.startInFirstRoom(grid, doors), 5);
+      expect(`seed ${seed}`).toBe(block[0]);
       for (let sample = 0; sample <= 12; sample++) {
         if (sample > 0) for (let frame = 0; frame < 600; frame++) for (const one of crowd) one.update(StepSeconds);
         const expected = numbers(block[1 + sample]), when = `seed ${seed}, ${sample * 10} s`;

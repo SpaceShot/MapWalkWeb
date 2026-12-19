@@ -7,18 +7,18 @@ import type { Player } from "./Player";
 import { Wanderer } from "./Wanderer";
 
 /*
- * Who wanders this dungeon, and where they start. In C# this is part of `Characters.Populate` and `Game1`, next to the
- * drawing. It's game state, so here it lives in core, where a test can reach it.
+ * Decides where the wandering characters start. C#: `Crowd.cs`. The same dungeon, the same player start and the same count
+ * always give the same crowd, so a replay file only has to say how many there are.
  */
 
 /**
- * A new crowd: first the knight, at `nearPlayer` (so there's someone to see at the start), then zombies in other rooms.
- * Seeded from the dungeon, so the same seed starts the same way. C#: `Characters.Populate`.
+ * The first character (the knight) stands in the first room, so there's someone to see at the start. The others (zombies)
+ * start in other rooms. C#: `Crowd.Create`.
  */
-export function populate(grid: DungeonGrid, doors: DoorSet, count: number, nearPlayer: GridPoint): Wanderer[] {
+export function createCrowd(grid: DungeonGrid, doors: DoorSet, player: Player, count: number): Wanderer[] {
   const random = new DotNetRandom(grid.seed);
   return Array.from({ length: count }, (_, i) => {
-    const start = i === 0 ? nearPlayer : randomFloor(grid, random); // before the wanderer's own seed is drawn
+    const start = i === 0 ? inFrontOf(player, grid) : randomFloor(grid, random); // before the wanderer's own seed is drawn
     return new Wanderer(grid, doors, start, random.next());
   });
 }
@@ -34,8 +34,8 @@ function randomFloor(grid: DungeonGrid, random: DotNetRandom): GridPoint {
   }
 }
 
-/** A floor cell a few steps ahead of the player in the first room, for the knight. C#: `Game1.InFrontOfPlayer`. */
-export function inFrontOf(player: Player, grid: DungeonGrid): GridPoint {
+/** A floor cell a few steps ahead of the player in the first room, so the knight is in view at the start. */
+function inFrontOf(player: Player, grid: DungeonGrid): GridPoint {
   const f = Math.fround;
   const [room] = grid.rooms;
   if (!room) return player.cell;

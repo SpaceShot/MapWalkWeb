@@ -41,8 +41,8 @@ describe("npcs (C#: --npcs)", () => {
   it("five unless you ask; none below zero, at most fifty; junk means five", () => {
     expect(["", "?npcs=3", "?npcs=0", "?npcs=-2", "?npcs=5000", "?npcs=lots"].map(npcs)).toEqual([5, 3, 0, 0, 50, 5]);
   });
-  it("never while recording or replaying; in a still picture only when asked", () => {
-    expect(["?record&npcs=3", "?replay=seed42-chest&npcs=3", "?shot", "?shot&npcs=1"].map(npcs)).toEqual([0, 0, 0, 1]);
+  it("also while recording; in a still picture only when asked", () => {
+    expect(["?record", "?record&npcs=3", "?shot", "?shot&npcs=1"].map(npcs)).toEqual([5, 3, 0, 1]);
   });
 });
 
